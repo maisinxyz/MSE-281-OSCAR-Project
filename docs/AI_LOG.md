@@ -28,3 +28,5 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `analysis/unit_conv.m` (edit) | Added `'SI'` target (returns the SI unit name) for the generic importer | `test_loaders/testLoadAnyCsv` | |
 | 2026-11-23 | `tests/test_loaders.m` | Whole file (S1.4 verify) | Watched fail (functions missing), then pass 10/10 | |
 | 2026-11-23 | `.gitignore` | Whole file (excludes `mse 281 lab info/`, `old-web-repo/`, OS/MATLAB clutter) | `git status` checked: no private folder staged; privacy scan found no student numbers/emails | |
+| 2026-11-23 | `tests/test_free_msd.m` | Whole file (S2.2 verify: closed-form CROSS-CHECK under/critical/over, energy, RHS = state equations) | 5/5 pass; mutation check (k0 × 1.0001) fails 5/5 | |
+| 2026-11-23 | `tests/demo_cp1.m` (part 1) | Three damping cases figure `report/figures/cp1_damping_cases.png` | Figure inspected | |

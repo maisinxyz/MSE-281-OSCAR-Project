@@ -30,3 +30,6 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `.gitignore` | Whole file (excludes `mse 281 lab info/`, `old-web-repo/`, OS/MATLAB clutter) | `git status` checked: no private folder staged; privacy scan found no student numbers/emails | |
 | 2026-11-23 | `tests/test_free_msd.m` | Whole file (S2.2 verify: closed-form CROSS-CHECK under/critical/over, energy, RHS = state equations) | 5/5 pass; mutation check (k0 × 1.0001) fails 5/5 | |
 | 2026-11-23 | `tests/demo_cp1.m` (part 1) | Three damping cases figure `report/figures/cp1_damping_cases.png` | Figure inspected | |
+| 2026-11-23 | `analysis/log_decrement.m` | Whole file (n-cycle log decrement, refusals, clipped flag) | `tests/test_log_decrement.m` 11/11 (hand values B2/D1/D2) | |
+| 2026-11-23 | `analysis/find_peaks_simple.m` | Whole file (interior maxima + parabolic refinement, min-height guard) | `test_log_decrement` sine + tail tests; round trip in `test_free_msd` | |
+| 2026-11-23 | `tests/test_log_decrement.m`, `tests/test_free_msd.m` (round-trip test added) | S2.3 verify + S2.2 round trip | Watched fail (functions missing), then 17/17 | |

@@ -56,6 +56,19 @@ E = 0.5*p.k0*res.x.^2 + 0.5*p.m*res.xd.^2;
 tc.verifyLessThan(max(abs(E - E(1)))/E(1), 1e-6);
 end
 
+function testRoundTripLogDecrement(tc)
+% simulate zeta = 0.1, pick peaks, log_decrement must return zeta within 1e-3 (S2.2/S2.3)
+p0 = oscar_params('demo_underdamped');
+p = oscar_params('demo_underdamped', 'c0', 2*0.1*sqrt(p0.m*p0.k0));
+res = oscar_simulate(p, make_input('free', 'x0', 0.03), [0 2]);
+[tp, xp] = find_peaks_simple(res.t, res.x);
+tc.verifyGreaterThanOrEqual(numel(tp), 3);
+id = log_decrement(tp, xp, p.m);
+tc.verifyTrue(id.valid);
+tc.verifyEqual(id.zeta, 0.1, 'AbsTol', 1e-3);
+tc.verifyEqual(id.wn, sqrt(p.k0/p.m), 'RelTol', 1e-3);
+end
+
 function testRhsMatchesStateEquations(tc)
 % free_msd_rhs is exactly xd1 = x2, xd2 = -(c0 x2 + k0 x1)/m
 p = oscar_params('demo_underdamped');

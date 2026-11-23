@@ -40,3 +40,5 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `tests/demo_cp1.m` (part 2) | Prints S2.4 fit + bands + assumptions, S2.5 table; writes `report/tables/lab1_identification.csv` | Output read | |
 | 2026-11-23 | `analysis/lab1_overlay.m` | Whole file (simulate from first measured peak, match model/measured peaks, residuals) | `test_lab1_identification` overlay tests (B2 adjust exact; D1 residual sign) | |
 | 2026-11-23 | `tests/demo_cp1.m` (part 3) | Overlay figure `cp1_lab1_overlay.png`, residual table `lab1_overlay_residuals.csv` | Figure inspected; residuals B2 0/0, D1 −1.77 mm, D2 −5.07/−3.32 mm | |
+| 2026-11-23 | `analysis/lab1_dry_friction.m` | Whole file (corrected ζ per peak pair vs amplitude, trend, explanation) | `test_lab1_identification/testDryFrictionEvidence` (0.111/0.128/0.130/0.173) | |
+| 2026-11-23 | `tests/demo_cp1.m` (part 4; S2.8 complete) | Dry-friction figure `cp1_dry_friction_zeta_vs_amplitude.png`; demo runs S2.2→S2.7 end to end | Figure inspected; 5/5 tests | |

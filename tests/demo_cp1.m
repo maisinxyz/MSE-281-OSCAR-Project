@@ -109,3 +109,25 @@ close(fig);
 Tres = cell2table(resRows, 'VariableNames', {'trial', 'role', 'peak', 't_meas_s', 'x_meas_mm', ...
     't_model_s', 'x_model_mm', 'resid_mm', 'resid_t_s', 'zeta_meas', 'zeta_model', 'data_source', 'model_source'});
 writetable(Tres, fullfile(tabDir, 'lab1_overlay_residuals.csv'));
+
+%% Part 4 (S2.7 REQ): dry-friction evidence, corrected zeta vs amplitude (1200 g, medium)
+df = lab1_dry_friction(L1);
+fprintf('\nS2.7  Corrected zeta vs first-peak amplitude, 1200 g medium runs [%s]: %s\n', df.label, df.trend);
+for i = 1:numel(df.amp_mm)
+    fprintf('      %-9s  %5.2f mm  ->  zeta_corr %.3f\n', df.pair_label{i}, df.amp_mm(i), df.zeta_corr(i));
+end
+fprintf('      %s\n', df.explanation{:});
+fig = figure('Visible', 'off', 'Position', [100 100 640 420]);
+theme(fig, 'light');
+ax = axes(fig); hold(ax, 'on'); grid(ax, 'on');
+plot(ax, df.amp_mm, df.zeta_corr, 'o-', 'LineWidth', 1.5, 'MarkerSize', 8, 'Color', [0.85 0.1 0.1], ...
+    'DisplayName', [df.label ', offset removed']);
+text(ax, df.amp_mm + 0.4, df.zeta_corr, df.pair_label, 'FontSize', 9);
+xlabel(ax, 'first-peak amplitude of the pair, x - rest (mm)');
+ylabel(ax, '\zeta_{corr} from log decrement of the pair');
+title(ax, {'Apparent damping rises as amplitude falls: dry (Coulomb) friction', ...
+    'viscous damping alone would give one \zeta at every amplitude'});
+legend(ax, 'Location', 'northeast');
+exportgraphics(fig, fullfile(figDir, 'cp1_dry_friction_zeta_vs_amplitude.png'), 'Resolution', 150);
+close(fig);
+fprintf('\nS2.7 [EXT] mixed viscous + Coulomb split (fit_mixed_damping): deferred until all [REQ] steps work (plan rule).\n');

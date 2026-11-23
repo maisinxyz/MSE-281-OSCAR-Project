@@ -33,3 +33,5 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `analysis/log_decrement.m` | Whole file (n-cycle log decrement, refusals, clipped flag) | `tests/test_log_decrement.m` 11/11 (hand values B2/D1/D2) | |
 | 2026-11-23 | `analysis/find_peaks_simple.m` | Whole file (interior maxima + parabolic refinement, min-height guard) | `test_log_decrement` sine + tail tests; round trip in `test_free_msd` | |
 | 2026-11-23 | `tests/test_log_decrement.m`, `tests/test_free_msd.m` (round-trip test added) | S2.3 verify + S2.2 round trip | Watched fail (functions missing), then 17/17 | |
+| 2026-11-23 | `analysis/fit_k_mextra.m` | Whole file (1/ωn² line fit, Td bands one-at-a-time + worst case, two-point fits, k0_medium, raw-ζ and ωd-only comparisons, assumptions) | `tests/test_fit_k_mextra.m` 6/6 | |
+| 2026-11-23 | `tests/test_fit_k_mextra.m` | Whole file (S2.4 verify) | Watched fail (function missing), then pass | |

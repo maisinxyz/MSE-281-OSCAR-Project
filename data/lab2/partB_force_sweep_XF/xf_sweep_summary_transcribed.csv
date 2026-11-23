@@ -1,0 +1,13 @@
+# Transcribed 2026-11-23 from "mse 281 lab info/MSE 281 LAB 2 Data/MSE281_Lab2_Completed_Measurements(1).docx", section "Part C Frequency response" (checked value-by-value against the docx text).
+# TA SIMULATION (not hardware): idealized simulator, Case A direct force on the cart. m = 1.000 kg, total k = 80 N/m, c = 4.000 N*s/m, force amplitude Fa = 1.000 N, dry friction off. Five steady-state cycles per point.
+# Input = force F (N), output = cart displacement x. Gain is X/F in mm/N (NOT X/Ym, NOT X/U). Phase relative to the applied force, negative = lag, phase = -360*f*delay.
+# SUMMARY ONLY: the raw run_18..run_25 CSVs are not in the project. The docx calls this sweep "Part C"; the simulation guide calls it "Part B".
+data_source,frequency_Hz,force_amplitude_N,X_mm,gain_mm_per_N,delay_s,phase_deg,coarse_or_fine
+idealized_simulation_not_OSCAR,1,1.000,20.972,20.972,0.08836,-31.81,Coarse
+idealized_simulation_not_OSCAR,1.25,1.000,27.499,27.499,0.13280,-59.76,Fine
+idealized_simulation_not_OSCAR,1.5,1.000,25.827,25.827,0.19107,-103.18,Fine
+idealized_simulation_not_OSCAR,2,1.000,10.785,10.785,0.20441,-147.17,Coarse
+idealized_simulation_not_OSCAR,3,1.000,3.503,3.503,0.15249,-164.68,Coarse
+idealized_simulation_not_OSCAR,4,1.000,1.783,1.783,0.11783,-169.67,Coarse
+idealized_simulation_not_OSCAR,5,1.000,1.092,1.092,0.09562,-172.11,Coarse
+idealized_simulation_not_OSCAR,6,1.000,0.741,0.741,0.08036,-173.59,Coarse

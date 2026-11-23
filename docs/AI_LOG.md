@@ -1,0 +1,29 @@
+# AI-use log (syllabus §11, handout §12)
+
+One line per generated file. The report's AI-use statement is built from this table.
+"Human check" is filled in by the group member who reviewed the file (leave blank until done).
+
+| Date | File | What the AI (Claude Code, Claude Opus 5.5) generated | Verified by | Human check |
+|---|---|---|---|---|
+| 2026-11-23 | `startup_oscar.m` | Whole file (path setup) | `which oscar_params` resolves after startup | |
+| 2026-11-23 | `run_all_tests.m` | Whole file (runs tests/test_*.m, errors on failure) | Exit 0 on pass; exit 1 with a deliberately failing test | |
+| 2026-11-23 | `docs/DESIGN_LOG.md`, `docs/AI_LOG.md`, `docs/REQUIREMENTS_TRACE.md` | Log skeletons; D1–D11 and §14 copied from the plan | Read through | |
+| 2026-11-23 | `analysis/source_label.m` | Whole file (standard source strings §4.6) | Used by test_params | |
+| 2026-11-23 | `analysis/unit_conv.m` | Whole file (single unit-conversion table) | Spot checks; test_loaders (S1.4) | |
+| 2026-11-23 | `models/oscar_params.m` | Whole file (presets, units/src bookkeeping, overrides) | `tests/test_params.m` 9/9 | |
+| 2026-11-23 | `tests/test_params.m` | Whole file (S1.1 verify) | Watched fail (function missing), then pass | |
+| 2026-11-23 | `analysis/make_input.m` | Whole file (input struct: free/step/sine/array kinds, breaks, jumps, desc) | `tests/test_inputs.m` 11/11 | |
+| 2026-11-23 | `tests/test_inputs.m` | Whole file (S1.2 verify) | Watched fail (function missing), then pass | |
+| 2026-11-23 | `models/cart_accel.m` | Whole file (the single cart force balance: free / engaged / Case C / Case A + friction) | `tests/test_simulate.m` | |
+| 2026-11-23 | `models/free_msd_rhs.m`, `engaged_rhs.m`, `force_msd_rhs.m`, `motor_rhs.m`, `accel_rhs.m`, `rc_rhs.m`, `full_rhs.m` | Whole files (state-equation RHSs with documented states/units) | `tests/test_simulate.m` (structural); closed-form tests come in S2.2, S3.1, S3.4, S5.3–S5.5 | |
+| 2026-11-23 | `models/friction_force.m` | Whole file (eqviscous, coulomb_stick force law, coulomb_tanh) | Smoke run in `test_simulate`; full test in S5.1 | |
+| 2026-11-23 | `analysis/oscar_simulate.m` | Whole file (RHS selection, break splitting, Case C jump, MaxStep, eqviscous references, deval grid, res struct) | `tests/test_simulate.m` 11/11 | |
+| 2026-11-23 | `tests/test_simulate.m` | Whole file (S1.3 verify + structural checks) | Watched fail (functions missing), then pass | |
+| 2026-11-23 | `data/lab2/partB_force_sweep_XF/xf_sweep_summary_transcribed.csv` | New transcription file with provenance comment lines (D10); 8 rows typed from the plan | Every value checked against the .docx text (textutil); phase = −360·f·delay to ±0.02° | |
+| 2026-11-23 | `data/README.md` | Added the X/F file's section (existing text unchanged) | Read through | |
+| 2026-11-23 | `analysis/load_lab1_peaks.m` | Whole file (offset correction, clipped/rest_approx flags, D2 = Fig 9, D2_alt) | `tests/test_loaders.m` | |
+| 2026-11-23 | `analysis/load_lab2_sim.m` | Whole file (TA raw export → SI struct, input by true name) | `tests/test_loaders.m` | |
+| 2026-11-23 | `analysis/load_lab2_summary.m` | Whole file (X/Ym summary de-duplication + X/F transcription; X/U refused) | `tests/test_loaders.m` | |
+| 2026-11-23 | `analysis/load_any_csv.m` | Whole file (generic import with unit mapping, mandatory source label) | `tests/test_loaders.m` | |
+| 2026-11-23 | `analysis/unit_conv.m` (edit) | Added `'SI'` target (returns the SI unit name) for the generic importer | `test_loaders/testLoadAnyCsv` | |
+| 2026-11-23 | `tests/test_loaders.m` | Whole file (S1.4 verify) | Watched fail (functions missing), then pass 10/10 | |

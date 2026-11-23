@@ -1,0 +1,77 @@
+# Requirements trace (copy of IMPLEMENTATION_PLAN.md §14, with status)
+
+Status values: **todo** · **in progress** · **done** (Verify passed + AI log line written) · **cut**. Update as steps finish.
+
+**Physical modelling and numerical solution (20)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| FBDs + assumptions, both configurations | paper (PAPER_WORK 1.1–1.2, 2.1–2.3) | todo |
+| First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | todo |
+| Own ode45 integration, discontinuity splitting | S1.3 | done (2026-11-23, test_simulate) |
+| Underdamped / critical / overdamped | S2.2 | todo |
+| Independent time-domain verification | S2.2, S3.1 tests | todo |
+
+**Lab 1/2 data and time-domain identification (20)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| Own records, labelled | S1.4, Tab 6 | in progress (S1.4 loaders done; Tab 6 pending) |
+| Log decrement raw vs corrected, flags | S2.3, S2.5 | todo |
+| Overlay + adjusted equivalent viscous | S2.6 | todo |
+| k/m_extra with uncertainty | S2.4 | todo |
+| Dry-friction amplitude dependence | S2.7 | todo |
+| Step import, metrics, "not applicable" | S3.6, S3.7 | todo |
+| Applicability check beside every number | S2.3, S3.6, S4.5 | todo |
+
+**FRF, likely order and parameter identification (25)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| Correct I/O TFs, never mixed | S4.1 | todo |
+| Magnitude + phase, theory and simulation | S4.1, S4.2 | todo |
+| Poles (and zeros) in the s-plane | S4.4, Tab 4 | todo |
+| Pointwise with normalization, 1−a check, readout below graphs | S4.5, Tab 3 | todo |
+| Several frequencies, constant on ideal model, low-frequency sensitivity | S4.6 | todo |
+| Order hypothesis with limits (Case C zero) | S4.7 | todo |
+| Experimental comparison X/Yₘ + X/F, X/U "not available" | S4.8 | todo |
+| Independent FRF verification | S4.2 | todo |
+| [EXT] LS identification | S4.9 | todo |
+
+**Friction, accelerometer and RC filter (15)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| Friction ON/OFF + magnitude, equivalent viscous | S5.1 | todo |
+| Decay, step behaviour, input amplitude | S5.2, S3.9 | todo |
+| Accelerometer and RC integrated as states | S5.3–S5.5 | todo |
+| Reading-only vs real-motion demonstrations | S5.6 | todo |
+| Time + frequency comparison, attenuation vs lag | S5.7 | todo |
+| Viscous vs Coulomb vs mixed decay, peak-vs-number and phase-plane plots (lecture) | S5.2 | todo |
+| [EXT] Coulomb with sticking / smooth tanh | S5.1 | todo |
+
+**MATLAB digital twin interface (10)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| All §8.4 panels | §11.1 | todo |
+| Animation + engaged/disengaged | S6.2 | todo |
+| Import/export with provenance | S6.8 | todo |
+| Readable displays with units | S6.2 | todo |
+| GUI = standalone numbers | S6.9 | todo |
+
+**Validation, report, demo (10)**
+
+| Requirement | Plan step(s) | Status |
+|---|---|---|
+| §9 table | S7.1 | todo |
+| Adjust/evaluate | S7.2 | todo |
+| ≥ 2 discrepancies | S7.3 | todo |
+| AI disclosure | S0.4, S8.2 | todo |
+| Short validation report (separate) | S8.2b | todo |
+| Demo rehearsal | S8.3 | todo |
+
+## S6.10 manual click-through (tick before every code freeze)
+
+| Date | Tabs | Input types | Engaged switch | Friction toggle | FRF click | CSV import | Export | Checked by |
+|---|---|---|---|---|---|---|---|---|

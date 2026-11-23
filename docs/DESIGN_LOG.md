@@ -1,0 +1,38 @@
+# Design log — OSCAR 7 Digital Twin
+
+Dated decisions. D1–D11 are copied from `IMPLEMENTATION_PLAN.md` §2. Implementation rulings (choices made while
+building, where the plan was silent or didn't match the data) follow, each with what it costs if wrong.
+
+## Decisions (settled before coding)
+
+| # | Date | Decision | Source |
+|---|---|---|---|
+| D1 | 2026-11-23 | MATLAB only, `ode45`. No Simulink. | Vince, handout §2 |
+| D2 | 2026-11-20 | OSCAR ID = **7**. | Vince |
+| D3 | 2026-11-20 | Lab 2 data = TA idealized simulator. X/U → "not available (no PWM data)"; Lab 2 FRF row becomes TA X/Yₘ. | Vince, TA simulator note |
+| D4 | 2026-11-20 | No Lab 1 time series. Lab 1 overlay = simulated x(t) with measured peak points. | Vince |
+| D5 | 2026-11-20 | Per-disk mass irrelevant; m_extra identified from the 1/ωn² fit. | Vince |
+| D6 | 2026-11-23 | D2 peaks = Fig 9 trace values 38.58 / 22.95 / 14.336 mm, rest 7.6 mm. CSV row kept as flagged alternative. | Vince |
+| D7 | 2026-11-23 | GUI = programmatic `uifigure` classdef app. | Vince |
+| D8 | 2026-11-23 | Motor τ = 0.05 s, K = 50 rad/s per unit command, ASSUMED. | Vince |
+| D9 | 2026-11-23 | Friction is not double-counted (plain preset: c0 equivalent viscous, friction OFF; `_dry` preset: viscous part + Fc). | Review |
+| D10 | 2026-11-23 | TA X/F force sweep (Lab 2 measurement sheet) added as a summary-only dataset. | Review |
+| D11 | 2026-11-23 | Due Mon Dec 7 2026. | Vince |
+
+## Implementation rulings
+
+Format: **Step — Ruling: what was decided — why — cost if wrong.**
+- **S0.2 — Ruling:** MATLAB MCP server not connected this session ("no valid MATLAB environments"); all verification runs use the plan's fallback `matlab -batch`. Installed toolboxes: **MATLAB only** (no Control System Toolbox), so the optional S7.5 CROSS-CHECK must use closed forms, not `step`/`bode`. — cost if wrong: none (fallback is the documented runner).
+- **S0.3 — Ruling:** `run_all_tests` runs only `tests/test_*.m` (not `runtests('tests')`), because `runtests` would also execute the `demo_cp*.m` scripts that live in `tests/`. — cost if wrong: a test not named `test_*` is silently skipped.
+- **S1.1 — Ruling:** demo presets need OSCAR 7's m and k0, which only exist after S2.9. Until then they use the plan's estimates (m 1.374 kg, k0 948 N/m) with src = "PROVISIONAL … replaced by identify_oscar7 in S2.9"; `oscar_params` switches automatically once `identify_oscar7` exists. — cost if wrong: demo c0 values shift slightly after S2.9 (ζ stays exact).
+- **S1.1 — Ruling:** provenance keys for nested fields are the path joined by `_` (`p.src.fric_Fc`). Case A presets store total k = k1 + k2 in `k0` and c in `c0`. Added `fric.wref` (NaN = automatic) beside `fric.Xref`, since c_eq = 4Fc/(πωX) needs both. — cost if wrong: renames only.
+- **S1.2 — Ruling:** added kinds `step_u`/`sine_u` (motor alone), `step_xdd`/`sine_xdd` (accelerometer alone) and `step_va`/`sine_va` (RC alone), because S1.3's `oscar_simulate` must run the `motor`, `accel_only` and `rc_only` subsystems and each needs a named input. Inputs carry generic `fun`/`dfun` handles plus the plan's named aliases (`in.ym`, `in.F`, …; unused ones are `[]`), and `break_jumps` for the Case C velocity jump. — cost if wrong: extra kinds unused by the GUI.
+- **S1.2 — Ruling:** `'motor_crank'` raises `make_input:needsMotorToYm` until S3.5, since the crank input needs `motor_to_ym(p, u_in, tspan)` (which needs p and tspan, not available to `make_input`). The GUI will call `motor_to_ym` directly. — cost if wrong: one extra branch to wire in S3.5.
+- **S1.3 — Ruling:** the RHS functions (`free_msd_rhs`, `engaged_rhs`, `force_msd_rhs`, `motor_rhs`, `accel_rhs`, `rc_rhs`, `full_rhs`) and `friction_force` were written in S1.3, earlier than their phase steps, because S1.3's Verify ("runs without error for each subsystem") cannot pass without them. Each is a one-line call into `cart_accel` or a single equation. Their closed-form tests stay in S2.2 / S3.1 / S3.4 / S5.1 / S5.3–S5.5, and those steps are not done until the tests pass. — cost if wrong: none; the plan's per-phase tests still gate them.
+- **S1.3 — Ruling:** inside each ode45 segment the input is evaluated with t clamped to [ta + 1e-9·L, tb − 1e-9·L]. Dormand–Prince evaluates stage 6 at t + h, so without the clamp the last step before a step onset would see the post-step value. For continuous inputs the clamp changes values by ≈ A·ω·1e-9·L (negligible). — cost if wrong: a 1e-9-scale input error at segment ends.
+- **S1.3 — Ruling:** `oscar_simulate` refuses physically meaningless pairs (ym input on a disengaged cart, force input on an engaged cart, wrong input for motor/accel/RC alone) with `oscar_simulate:badInput`, instead of silently ignoring the input. `coulomb_stick` is refused (`oscar_simulate:notYet`) until the S5.1 event loop exists. The `coulomb_tanh` MaxStep rule is also deferred to S5.1. — cost if wrong: GUI must catch these errors (it wraps Run in try/catch anyway).
+- **S1.3 — Ruling:** eqviscous reference values are resolved inside `oscar_simulate` (S5.1's rule), using a local friction-free |H(jω)| for sine inputs. S4.1's `frf_theory` should replace that local formula when it exists. — cost if wrong: two copies of one transfer function until S4.1.
+- **S1.4 — Ruling:** the X/Yₘ summary CSV is *not* "header + duplicate 1 Hz row" as the plan and `data/README.md` describe. It is a header + **three** rows (1, 1.25, 1.5 Hz), then the header again + all nine rows. The loader keeps the block after the last header (9 rows, as the plan expects) and asserts the leading three rows equal their repeats (`S.duplicate_block_matches`, true). — cost if wrong: none; the final block is complete.
+- **S1.4 — Ruling:** `data/README.md` gained a section for the new X/F file, as S1.4 instructs; this is documentation, not a raw-data edit. All raw data files were verified byte-identical to their originals after Phase 1. — cost if wrong: none.
+- **S1.4 — Ruling:** `load_lab2_sim` takes the input from `reference_value_SI` for Part A (`F_N`) and from `motor_displacement_m`/`motor_velocity_m_s` for Part B (`ym_m`, `dym_m_s`). Data are already SI; the conversions are explicit identity calls to `unit_conv` so the one-place rule holds. — cost if wrong: none for these files.
+- **S1.4 — Ruling:** `load_any_csv` refuses to load without `map.source` (a `source_label` key), so imported data can never appear unlabelled. — cost if wrong: one extra field in the GUI import dialog.

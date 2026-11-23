@@ -1,0 +1,19 @@
+# Private: contains student numbers (IMPLEMENTATION_PLAN S0.5). Never commit or upload.
+mse 281 lab info/
+
+# Reference only; it is its own (public) git repo.
+old-web-repo/
+
+# macOS / MATLAB clutter
+.DS_Store
+*.asv
+*.mex*
+slprj/
+*.autosave
+
+# Tool scratch / local settings
+.superpowers/
+.claude/settings.local.json
+
+# R session history (empty, not part of the project)
+.Rhistory

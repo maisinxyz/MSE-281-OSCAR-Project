@@ -1,0 +1,89 @@
+# TODO — OSCAR Digital Twin (MATLAB)
+
+Do these in order. Each subsystem becomes a standalone, tested `.m` function before it goes into the GUI.
+See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. Due **Mon Dec 7 2026**. Paper derivations are tracked separately in `PAPER_WORK_TODO.md`.
+
+## 0. Inputs and decisions (full plan in IMPLEMENTATION_PLAN.md)
+
+- [x] OSCAR ID = **7** (confirmed 2026-11-20)
+- [x] Per-disk mass is irrelevant: use recorded load masses; identify the cart's own mass m_extra from the 1/ωn² fit
+- [x] Lab 1 raw time series: **none exist**. The overlay uses the measured peak points on the simulated curve
+- [x] Lab 2 = TA simulation is the **intended** dataset. X/U is replaced by simulated X/Yₘ (simulator's own adaptation note)
+- [x] Handout and Lab 2 manual equations verified against `docs/PHYSICS_NOTES.md` (rendered, OCR'd, visually checked)
+- [ ] **Remind Vince:** resolve the Lab 1 **trial order / mass assignment** conflict (Table 1 vs Appendix 5) and the **D2 peak** conflict
+- [ ] Decide GUI technology: programmatic `uifigure` app vs App Designer `.mlapp` (plan §9.1)
+- [ ] Motor τ, K: lecture-note values or labelled assumed values (plan §12)
+- [x] Due date: **Mon Dec 7 2026** (last day of classes)
+- [ ] Confirm the submission format on Canvas
+
+## Checkpoint 1: unpowered free response
+
+- [ ] `models/oscar_params.m`: parameter struct with sources and units (Lab 1 config presets plus an illustrative preset)
+- [ ] `models/free_msd_rhs.m`: two-state ODE, x1 = x, x2 = ẋ
+- [ ] `analysis/simulate_free.m`: ode45 free response from x0, v0
+- [ ] Demo presets: underdamped / critically damped / overdamped (handle ζ = 1 cleanly)
+- [ ] `analysis/load_lab1_peaks.m`: read the CSV (skip `#` lines), keep raw and offset-corrected peaks, and flag clipping and the D2 conflict
+- [ ] `analysis/log_decrement.m`: ωd, δ, ζ0, ωn0, k0 = mωn0², c0 = 2mζ0ωn0. Refuse (with a reason) when there are fewer than 2 valid peaks
+- [ ] Lab 1 overlay: peaks-only for now (time series when found). Explain discrepancies and tune equivalent viscous c0
+- [ ] Short discussion: why log decrement isn't amplitude-independent with dry friction
+- [ ] `tests/test_free_msd.m`: compare against the closed-form solution (underdamped/critical/overdamped)
+
+## Checkpoint 2: engaged motor/cable + step
+
+- [ ] `models/engaged_rhs.m`: m ẍ + c0 ẋ + (k0+kc) x = kc yₘ(t), with yₘ given as a function handle (step / sine / array)
+- [ ] Optional flag: Case C cable damping `cm` (labelled extension), including how the ẋ(0+) = cm Y0/m step jump is handled
+- [ ] `models/motor_rhs.m`: τ ω̇ + ω = K u, θ̇ = ω. Time response and FRF on their own. Note that it is not a position servo
+- [ ] Idealized motor→cart demo. State whether yₘ is prescribed or includes cable-load feedback. No PWM→cart claim
+- [ ] `analysis/load_lab2_sim.m`: read TA CSVs and keep `data_source` and units
+- [ ] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable"
+- [ ] Apply to TA Part A trial 1 (expect ζ ≈ 0.2236, ωn ≈ 8.94) and trial 2 (overdamped → PO not applicable)
+- [ ] Δk, Δc between Lab 1 and Lab 2: **not reliably identifiable** with current data (different system), so explain why
+- [ ] `tests/test_engaged.m`, `tests/test_motor.m`
+
+## Checkpoint 3: FRF, order and identification
+
+- [ ] `analysis/frf_theory.m`: H(jω) for the chosen input/output (normalized 2nd order, X/Yₘ with/without cm, X/F)
+- [ ] `analysis/frf_from_sim.m`: ode45 sine runs, drop transients, sine-fit amplitude and phase (independent check vs theory)
+- [ ] `analysis/frf_from_data.m`: sine-fit the TA raw sweep files. Keep the 1.25/1.5/1.75 Hz points summary-only
+- [ ] `analysis/pointwise_id.m`: a, b, ωn, ζ with the 1−a > 0 guard, the φ = −90° case, and a validity note (not valid for Case C / X/U)
+- [ ] Poles in the s-plane for each linear subsystem
+- [ ] Likely-order hypothesis with evidence (slope, phase trend, poles) and limits
+- [ ] Lab 2 comparison: TA X/Yₘ vs model. X/U row = "not available — no PWM data"
+- [ ] `tests/test_frf.m`: pointwise round-trip, sim-vs-theory gain/phase
+
+## Checkpoint 4: friction, sensors, GUI, validation
+
+- [ ] `models/friction_force.m`: equivalent viscous (required) + smooth Coulomb tanh (optional, flagged)
+- [ ] Demo: friction changes cart motion. Viscous vs Coulomb peak decay (exponential vs linear)
+- [ ] `models/accel_rhs.m`: z̈ + 2ζaωa ż + ωa² z = −ẍ, â = −ωa² z. Demo: changes the reading only, cart motion unchanged
+- [ ] `models/rc_filter_rhs.m`: RC v̇f + vf = va. Time and frequency comparison, attenuation vs phase lag
+- [ ] `models/full_model_rhs.m`: cart + accelerometer + RC in one ode45 state vector
+- [ ] `analysis/validation.m`: adjust on one data set, evaluate on another, compute residuals/RMSE, fill the §9 parameter table (with "not reliably identifiable" where needed)
+- [ ] App Designer `app/OscarTwin.mlapp`: 2-D animation with engaged/disengaged selector; subsystem picker, parameter editors, friction ON/OFF, input selector, Run; displacement/acceleration readouts; time plots with lab overlays; FRF magnitude/phase with click-to-readout, likely order and validity note; s-plane; import/export with provenance
+- [ ] End-to-end check: GUI results match the standalone scripts
+
+## Report and demo
+
+- [ ] Mathematical report: FBDs (disengaged, engaged), assumptions, state equations, TFs, ID calculations
+- [ ] Validation report: overlays, §9 table, at least 2 discrepancies explained, friction/sensor/filter effects, limitations
+- [ ] Experimental record: Lab 1/Lab 2 data labelled with OSCAR ID, config, units, input/output (`data/README.md`)
+- [ ] AI-use disclosure (syllabus §11)
+- [ ] Demo prep: run each subsystem, explain a selected FRF point, answer questions on the ODEs
+
+## Supporting docs (still-valid ideas carried over from the old plan)
+
+- [ ] `docs/REQUIREMENTS_TRACE.md`: one row per handout requirement → file/function → test → status
+- [ ] `docs/DESIGN_LOG.md`: dated decisions and why
+- [ ] `docs/KNOWN_GAPS.md`: honest list of what's missing or weak
+- [ ] Data-import edge cases: header/comment lines, NaN, non-uniform time, mm vs m, phase wrapping, aliasing
+- [ ] Q&A cheat sheet: why X/U ≠ X/F ≠ X/Yₘ, why order can't come from phase alone, what 1−a ≤ 0 means, why log decrement fails with dry friction, why Appendix A values aren't results
+
+## Outdated items from the old (website) plan, dropped
+
+The old repo had no TODO file. Its plan was in `CLAUDE_CODE_PROMPT.md` (not carried over). Items that assumed a website:
+- Vite/React/TypeScript/three.js stack and a hand-written TypeScript RK45 solver → replaced by MATLAB ode45
+- 3D GLB model, Blender renders, procedural springs, camera presets, view switcher, WebGL fallback → handout only asks for a **simple 2-D animation**
+- `docs/APPROVAL.md` for instructor approval of a web app → no longer needed (MATLAB is the native deliverable)
+- Sonnet "MATLAB verifier" subagent cross-checking TypeScript → replaced by an independent analytic/sim cross-check in MATLAB
+- Vitest/Playwright tests, static-site hosting, PNG/JSON browser export, responsive/accessibility/60 fps targets → not applicable
+- Old-plan items still valid: see "Supporting docs" below

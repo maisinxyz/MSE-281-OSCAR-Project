@@ -38,3 +38,5 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `analysis/lab1_id_table.m` | Whole file (raw vs corrected identification table with flags) | `test_lab1_identification/testTableShapeAndValues` | |
 | 2026-11-23 | `tests/test_lab1_identification.m` | Whole file (S2.5–S2.7 checks) | Written before each function; table test watched fail then pass | |
 | 2026-11-23 | `tests/demo_cp1.m` (part 2) | Prints S2.4 fit + bands + assumptions, S2.5 table; writes `report/tables/lab1_identification.csv` | Output read | |
+| 2026-11-23 | `analysis/lab1_overlay.m` | Whole file (simulate from first measured peak, match model/measured peaks, residuals) | `test_lab1_identification` overlay tests (B2 adjust exact; D1 residual sign) | |
+| 2026-11-23 | `tests/demo_cp1.m` (part 3) | Overlay figure `cp1_lab1_overlay.png`, residual table `lab1_overlay_residuals.csv` | Figure inspected; residuals B2 0/0, D1 −1.77 mm, D2 −5.07/−3.32 mm | |

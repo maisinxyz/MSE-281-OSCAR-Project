@@ -57,3 +57,55 @@ for i = 1:height(T1)
     if ~isempty(T1.flags{i}); fprintf('        %-6s %s\n', T1.trial{i}, T1.flags{i}); end
 end
 writetable(T1, fullfile(tabDir, 'lab1_identification.csv'));
+
+%% Part 3 (S2.6): Lab 1 overlay. ADJUST c0 on B2, EVALUATE on D1 and D2 (same configuration)
+% OSCAR 7, 1200 g, medium springs: m, k0 from S2.4; c0 from B2's corrected log decrement.
+% (S2.9 packages exactly these numbers as the preset 'oscar7_1200g_medium'.)
+pB2 = oscar_params('demo_underdamped', 'm', fk.m_1200, 'k0', fk.k0_medium, ...
+    'c0', 2*fk.m_1200*fk.zeta_medium*fk.wn_medium);
+B2 = L1.trials(strcmp({L1.trials.label}, 'B2'));
+zRawB2 = log_decrement(B2.t_s, B2.peaks_raw_mm, []).zeta;
+pRaw = oscar_params('demo_underdamped', 'm', fk.m_1200, 'k0', fk.k0_medium, ...
+    'c0', 2*fk.m_1200*zRawB2*fk.wn_medium);
+fprintf('\nS2.6  Overlay model: m %.4f kg, k0 %.1f N/m, c0 %.3f N*s/m (zeta %.4f from B2 corrected); raw-zeta curve c0 %.3f\n', ...
+    pB2.m, pB2.k0, pB2.c0, fk.zeta_medium, pRaw.c0);
+
+trials = {'B2', 'D1', 'D2'};
+roles = {'adjust', 'evaluate', 'evaluate'};
+resRows = {};
+fig = figure('Visible', 'off', 'Position', [100 100 900 820]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 3, 1, 'TileSpacing', 'compact');
+for i = 1:3
+    tr = L1.trials(strcmp({L1.trials.label}, trials{i}));
+    ov = lab1_overlay(tr, pB2);
+    ovRaw = lab1_overlay(tr, pRaw);
+    ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
+    plot(ax, ov.res.t, unit_conv(ov.res.x, 'm', 'mm'), 'LineWidth', 1.5, ...
+        'DisplayName', sprintf('%s, \\zeta = %.3f (corrected, adjusted on B2)', ov.label_model, ov.zeta_model));
+    plot(ax, ovRaw.res.t, unit_conv(ovRaw.res.x, 'm', 'mm'), '--', 'LineWidth', 1.1, ...
+        'DisplayName', sprintf('%s, \\zeta = %.3f (raw peaks, biased low)', ov.label_model, ovRaw.zeta_model));
+    plot(ax, ov.t_meas_s, ov.peaks_meas_mm, 'o', 'MarkerSize', 8, 'LineWidth', 1.8, ...
+        'Color', [0.85 0.1 0.1], 'DisplayName', [ov.label_data ', offset removed']);
+    yline(ax, ov.ceiling_mm, ':', 'sensor ceiling ~41 mm', 'LineWidth', 1.2, ...
+        'LabelHorizontalAlignment', 'left', 'DisplayName', 'sensor ceiling (41.08 mm - rest)');
+    ylabel(ax, 'x - rest (mm)');
+    title(ax, sprintf('%s (%s): measured \\zeta_{corr} = %.3f; peak residuals %s mm', ...
+        trials{i}, roles{i}, ov.zeta_meas, mat2str(round(ov.resid_mm, 2))));
+    if i == 1; legend(ax, 'Location', 'northeast', 'FontSize', 8); end
+    for k = 1:numel(ov.resid_mm)
+        resRows(end+1, :) = {trials{i}, roles{i}, k, ov.t_meas_s(k), ov.peaks_meas_mm(k), ...
+            ov.t_model_s(k), ov.peaks_model_mm(k), ov.resid_mm(k), ov.resid_t_s(k), ...
+            ov.zeta_meas, ov.zeta_model, ov.label_data, ov.label_model}; %#ok<SAGROW>
+    end
+    fprintf('      %-3s %-8s zeta_meas %.4f vs model %.4f; peak residuals (model - meas) %s mm, timing %s ms\n', ...
+        trials{i}, roles{i}, ov.zeta_meas, ov.zeta_model, mat2str(round(ov.resid_mm, 3)), ...
+        mat2str(round(1e3*ov.resid_t_s, 1)));
+end
+xlabel(tl, 't (s), measurement time axis; simulation starts at the first measured peak');
+title(tl, 'Lab 1 overlay, OSCAR 7, 1200 g, medium springs (disengaged free decay)');
+exportgraphics(fig, fullfile(figDir, 'cp1_lab1_overlay.png'), 'Resolution', 150);
+close(fig);
+Tres = cell2table(resRows, 'VariableNames', {'trial', 'role', 'peak', 't_meas_s', 'x_meas_mm', ...
+    't_model_s', 'x_model_mm', 'resid_mm', 'resid_t_s', 'zeta_meas', 'zeta_model', 'data_source', 'model_source'});
+writetable(Tres, fullfile(tabDir, 'lab1_overlay_residuals.csv'));

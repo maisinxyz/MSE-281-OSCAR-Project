@@ -27,3 +27,4 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `analysis/load_any_csv.m` | Whole file (generic import with unit mapping, mandatory source label) | `tests/test_loaders.m` | |
 | 2026-11-23 | `analysis/unit_conv.m` (edit) | Added `'SI'` target (returns the SI unit name) for the generic importer | `test_loaders/testLoadAnyCsv` | |
 | 2026-11-23 | `tests/test_loaders.m` | Whole file (S1.4 verify) | Watched fail (functions missing), then pass 10/10 | |
+| 2026-11-23 | `.gitignore` | Whole file (excludes `mse 281 lab info/`, `old-web-repo/`, OS/MATLAB clutter) | `git status` checked: no private folder staged; privacy scan found no student numbers/emails | |

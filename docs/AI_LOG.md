@@ -35,3 +35,6 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `tests/test_log_decrement.m`, `tests/test_free_msd.m` (round-trip test added) | S2.3 verify + S2.2 round trip | Watched fail (functions missing), then 17/17 | |
 | 2026-11-23 | `analysis/fit_k_mextra.m` | Whole file (1/ωn² line fit, Td bands one-at-a-time + worst case, two-point fits, k0_medium, raw-ζ and ωd-only comparisons, assumptions) | `tests/test_fit_k_mextra.m` 6/6 | |
 | 2026-11-23 | `tests/test_fit_k_mextra.m` | Whole file (S2.4 verify) | Watched fail (function missing), then pass | |
+| 2026-11-23 | `analysis/lab1_id_table.m` | Whole file (raw vs corrected identification table with flags) | `test_lab1_identification/testTableShapeAndValues` | |
+| 2026-11-23 | `tests/test_lab1_identification.m` | Whole file (S2.5–S2.7 checks) | Written before each function; table test watched fail then pass | |
+| 2026-11-23 | `tests/demo_cp1.m` (part 2) | Prints S2.4 fit + bands + assumptions, S2.5 table; writes `report/tables/lab1_identification.csv` | Output read | |

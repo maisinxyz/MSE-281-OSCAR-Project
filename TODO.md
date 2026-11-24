@@ -38,7 +38,7 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [ ] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable"
 - [ ] Apply to TA Part A trial 1 (expect ζ ≈ 0.2236, ωn ≈ 8.94) and trial 2 (overdamped → PO not applicable)
 - [ ] Δk, Δc between Lab 1 and Lab 2: **not reliably identifiable** with current data (different system), so explain why
-- [ ] `tests/test_engaged.m`, `tests/test_motor.m`
+- [ ] `tests/test_engaged.m` (written S3.1, Octave-checked; run in MATLAB), `tests/test_motor.m`
 
 ## Checkpoint 3: FRF, order and identification
 

@@ -7,10 +7,10 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | Requirement | Plan step(s) | Status |
 |---|---|---|
 | FBDs + assumptions, both configurations | paper (PAPER_WORK 1.1–1.2, 2.1–2.3) | todo |
-| First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | todo |
+| First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | in progress (free S2.1, engaged S3.1 done) |
 | Own ode45 integration, discontinuity splitting | S1.3 | done (2026-11-23, test_simulate) |
 | Underdamped / critical / overdamped | S2.2 | done (test_free_msd, cp1_damping_cases.png) |
-| Independent time-domain verification | S2.2, S3.1 tests | in progress (S2.2 closed forms done; S3.1 pending) |
+| Independent time-domain verification | S2.2, S3.1 tests | in progress (S2.2 and S3.1 closed forms done; S3.1 awaiting a MATLAB run) |
 
 **Lab 1/2 data and time-domain identification (20)**
 

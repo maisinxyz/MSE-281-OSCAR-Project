@@ -22,8 +22,144 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 
 ---
 
+## 0. SESSION HANDOFF — where we left off (read this first)
+
+> **For Claude:** when Vince says "do the next step" (or similar), it means: do the step named under **0.3 NEXT STEP**
+> below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
+> Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
+
+**Last updated:** Tue Nov 24 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
+`S3.3: demo_cp2 part 1 (engaged ym step and sine, OSCAR 7 with assumed kc)`. Commit and push every step to this branch
+unless Vince names another; never open a PR unless asked.
+
+### 0.1 Status by step
+
+| Step | Status | Where to check |
+|---|---|---|
+| Phase 0 (S0.1–S0.5), Phase 1 (S1.1–S1.4) | **done**, MATLAB-verified on Vince's Mac (Nov 23) | `docs/AI_LOG.md`, `tests/test_params/inputs/simulate/loaders.m` |
+| Phase 2 / CP1 (S2.1–S2.9 [REQ]) | **done**, MATLAB-verified (Nov 23) | `tests/demo_cp1.m`, `report/figures/cp1_*.png`, `report/tables/*.csv` |
+| S2.7 [EXT] mixed-damping split (`fit_mixed_damping`, `_dry` preset) | **deferred** (REQ-first rule) | DESIGN_LOG S2.7 ruling |
+| S3.1 engaged model test | **written + Octave-checked; needs a MATLAB run** | `tests/test_engaged.m` (8 tests) |
+| S3.2 [EXT] Case C closed-form test | **deferred** (REQ-first rule). Note: Case C code itself already exists in `cart_accel` / `oscar_simulate` (velocity jump) and `test_simulate` checks the jump | — |
+| S3.3 engaged step + sine demos | **written + Octave-checked; needs a MATLAB run** to make `cp2_engaged_step.png`, `cp2_engaged_sine.png` | `tests/demo_cp2.m` part 1 |
+| **S3.4 motor module** | **NEXT** (see 0.3) | — |
+| S3.5 → S8 | todo | plan §8 onward |
+
+Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time or slightly ahead.
+
+### 0.2 Waiting on Vince (MATLAB on the Mac)
+
+The cloud sessions have **no MATLAB**, so S3.1 and S3.3 were checked under Octave only (see 0.6). On the Mac, run:
+
+```matlab
+cd '<project folder>'; startup_oscar; run_all_tests    % expect everything to pass, including test_engaged (8 tests)
+demo_cp2                                               % makes report/figures/cp2_engaged_step.png and cp2_engaged_sine.png
+```
+
+Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.
+Step figure: overshoot to ≈ 8.4 mm, rings, settles at 5 mm by ≈ 1.5 s. Sine figure: short transient, then ±5.6 mm.
+**If Vince reports a failure or a wrong figure, fix that first, before the next step.** If he says they passed, update the
+AI_LOG "Still to do" notes for S3.1/S3.3 to "MATLAB run passed <date>" and mark S3.1/S3.3 done in 0.1.
+
+### 0.3 NEXT STEP: S3.4 — DC motor module (`motor_rhs` test, time response, Ω/U and Θ/U FRFs) [REQ]
+
+Plan text is in §8 (S3.4). What already exists: `models/motor_rhs.m` (τ ω̇ + ω = K u, θ̇ = ω; states [ω; θ]),
+`make_input('step_u', 'u0', …, 't_s', …)` and `make_input('sine_u', 'amp', …, 'f', …)`, and `oscar_simulate(p, in, tspan,
+struct('subsystem','motor'))` which returns `res.w`, `res.theta`, `res.input`. Defaults `p.mot.tau = 0.05 s`, `p.mot.K = 50`
+(rad/s per unit command), both ASSUMED (D8), in every preset. **What's missing:** the test, the FRF functions and the demo part.
+
+**Problem to know about:** S3.4's Verify needs "FRF by theory **and** by `frf_by_simulation`", but those are S4.1–S4.3 functions
+and don't exist yet. **Ruling to apply (record it in DESIGN_LOG, same precedent as the S1.3 ruling):** write `frf_theory`,
+`frf_from_timeseries` and `frf_by_simulation` now with their final §4.2 signatures. S3.4 tests only the motor rows plus
+`frf_from_timeseries` on a synthetic signal; the full sim-vs-theory table for X/Yₘ, X/F, Â/Ẍ, Vf/Va stays in S4.2 (`test_frf.m`).
+
+Build, in this order (write each test first, watch it fail, then write the function):
+
+1. **`tests/test_motor.m`** (function-based `functiontests`, same style as `tests/test_engaged.m`, closed forms written inside
+   the test, labelled CROSS-CHECK). Tests:
+   - `step_u` u0 = 0.2 at t_s = 0.1 s, tspan [0 1]: with τ' = t − t_s ≥ 0,
+     ω(t) = K·u0·(1 − e^(−τ'/τ)) and θ(t) = K·u0·(τ' − τ(1 − e^(−τ'/τ))); before t_s both are 0.
+     Tolerances: max|ω error| < 1e-6·K·u0; max|θ error| < 1e-6·|θ(end)|.
+   - `motor_rhs` equals the state equations exactly (RelTol 1e-14).
+   - θ keeps growing under a sustained command (θ(end) > θ at mid-run, slope ≈ K·u0) → the "not a position servo" fact.
+   - `frf_from_timeseries` on synthetic u = sin, y = G·sin(ωt + φ) + offset: recovers G and φ to 1e-10.
+   - FRF sim vs theory for `'Omega/U'` and `'Theta/U'` at f = [0.5 1 1/(2πτ)≈3.183 10 30] Hz:
+     gain within 1e-4 relative, phase within 0.05° (plan S4.2 tolerances).
+     Theory: Ω/U = K/(jωτ + 1) → |·| = K/√(1+(ωτ)²), ∠ = −atan(ωτ) (0 → −90°, −45° at 20 rad/s);
+     Θ/U = K/(jω(jωτ + 1)) → |·| = K/(ω√(1+(ωτ)²)), ∠ = −90° − atan(ωτ) (−90° → −180°).
+2. **`analysis/frf_theory.m`** — `F = frf_theory(p, w, ioType)`; returns `F.H` (complex, column), `F.mag`, `F.phase_deg`
+   (unwrapped, lag negative; for Θ/U keep it in (−180°, −90°], never wrap to +180°), `F.H0` (DC gain; `Inf` for Θ/U),
+   `F.units`, `F.input_name`, `F.output_name`, `F.ioType`, `F.label`. Implement **all** ioTypes of the S4.1 table now
+   ('X/F', 'X/Ym', 'X/Ym_caseC', 'normalized' (for this one `w` is the frequency ratio r and ζ comes from an extra argument or `p.zeta`; document whichever you choose),
+   'Omega/U', 'Theta/U', 'Ahat/Xdd', 'Vf/Va', 'Vf/Xdd'). Header documents each H(s), H0 and units. Unknown ioType → clear error.
+   After this exists, replace the local |H(jω)| formula inside `oscar_simulate`'s `resolve_eqviscous` with a call to `frf_theory`
+   (DESIGN_LOG S1.3 ruling asked for this) and re-run `test_simulate`.
+3. **`analysis/frf_from_timeseries.m`** — `[G, phi_deg, fit] = frf_from_timeseries(t, u, y, f)`: linear least squares of u and
+   of y onto [sin ωt, cos ωt, 1]; G = |Y|/|U|; φ = ∠Y − ∠U in degrees, wrapped to (−180, 180] (caller unwraps); `fit` holds the
+   coefficients, offsets and RMS residuals of both fits. Same method as the TA simulator (S4.3). No toolbox.
+4. **`analysis/frf_by_simulation.m`** — `F = frf_by_simulation(p, ioType, f_list)`: for each f, build the sine input, run
+   `oscar_simulate`, discard the transient (≥ 5 s or ≥ 10 slowest time constants, whichever is larger; for the motor 10τ = 0.5 s,
+   so 5 s), fit the last 5 cycles with `frf_from_timeseries`. Map: 'Omega/U' → subsystem 'motor', `sine_u`, output `res.w`;
+   'Theta/U' → 'motor', `sine_u`, `res.theta` (θ has a constant offset after the transient; the `1` column absorbs it);
+   'X/Ym' → 'cart', p.engaged true, `sine_ym`, `res.x`; 'X/F' → 'cart', p.engaged false, `sine_F`, `res.x`;
+   'Ahat/Xdd' → 'accel_only', `sine_xdd`, `res.ahat`; 'Vf/Va' → 'rc_only', `sine_va`, `res.vf`. Unsupported ioType → error.
+   Output fields match `frf_theory` (f, w, H, mag, phase_deg unwrapped, units, names) plus `nsteps`, `fit`, label `MODEL (ode45 sine runs)`.
+   Use a small input amplitude for the motor (e.g. u = 0.1) — it's linear so the value doesn't matter.
+5. **`tests/demo_cp2.m` part 2 (S3.4)** — after part 1, add `%% Part 2 (S3.4): DC motor module on its own`:
+   - Print τ, K with their `p.src` strings (ASSUMED, D8).
+   - Step u = 0.2 at 0.1 s, tspan [0 1]: figure `report/figures/cp2_motor_step.png`, 3 stacked axes: u(t), ω(t) (rad/s),
+     θ(t) (rad); title "DC motor alone: input u → outputs ω, θ"; label `MODEL (assumed parameters)`.
+   - FRF figure `report/figures/cp2_motor_frf.png`: magnitude (log-log) and phase (deg) for Ω/U and Θ/U, theory lines from
+     `frf_theory` plus `frf_by_simulation` markers at a few frequencies; mark the corner 1/τ = 20 rad/s. Units in axis labels
+     (rad/s per unit command; rad per unit command). Keep Ω/U and Θ/U as separately labelled curves (different units → separate
+     magnitude axes or clearly separate tiles; never imply they share a gain).
+   - Print the text line: `"Not a position servo: the pole at s = 0 makes theta ramp under a sustained command."`
+   - Report figures use `theme(fig,'light')` and `exportgraphics(..., 'Resolution', 150)` like `demo_cp1`.
+6. Update `tests/test_simulate.m` only if the `resolve_eqviscous` refactor changes anything (it shouldn't).
+
+**Verify (S3.4 done when):** `test_motor` passes, all earlier tests still pass (`run_all_tests`), demo part 2 prints sensible
+numbers (ω → K·u0 = 10 rad/s; θ slope 10 rad/s; Ω/U gain 50 at low f, 35.36 and −45° at 20 rad/s), figures inspected.
+Then log (0.5), commit `S3.4: motor module test, frf_theory/frf_from_timeseries/frf_by_simulation (early), demo_cp2 part 2`.
+
+### 0.4 After S3.4 (order of the remaining Phase 3 steps)
+
+S3.5 `motor_to_ym` + motor→cart demo (and wire `make_input('motor_crank')`, which currently errors with
+`make_input:needsMotorToYm`) → S3.6 `step_metrics` (TA trial 1/2 expected values are in the plan) → S3.7 Lab 2 Part A import and
+comparison (needs `readtable` → MATLAB; Octave can't load the data) → S3.8 Δk/Δc "not reliably identifiable" text/table row →
+S3.9 friction in the engaged step/sine (needs S5.1 `friction_force` stick/slip loop; build S5.1 first, the plan allows it) →
+S3.10 finish `demo_cp2`. Then Phase 4 (CP3, 25 marks): S4.1–S4.3 will be mostly done by then, so S4.2's `test_frf.m` is next.
+
+### 0.5 Per-step procedure (what every step must leave behind)
+
+1. Test first (`tests/test_*.m`, `functiontests` style); watch it fail; write the function; make it pass.
+2. A mutation check where cheap (change a coefficient by 1e-4 and confirm tests fail; restore it).
+3. Every new `.m` in models/analysis uses the §4.5 header template (states, inputs, outputs, units, source).
+4. `docs/AI_LOG.md`: one row per file (date · file · what AI generated · how it was checked · blank human-check column).
+   If verified without MATLAB, write **"Still to do: run in MATLAB"**.
+5. `docs/DESIGN_LOG.md`: any deviation from the plan as "**Sx.y — Ruling:** … — cost if wrong: …".
+6. Update `docs/REQUIREMENTS_TRACE.md` status and tick/annotate `TODO.md`.
+7. Commit as `Sx.y: <summary>` and push to the branch.
+8. **Rewrite this §0**: move the step to its new status in 0.1, set 0.3 to the next step with the same level of detail,
+   update 0.2 with anything Vince must run on the Mac.
+
+### 0.6 Verifying without MATLAB (cloud sessions)
+
+Cloud containers have no MATLAB. What worked on Nov 24:
+- `apt-get install -y --no-install-recommends octave` (Octave 8.4, a few minutes). Python + numpy/matplotlib for preview plots.
+- Throwaway shims **in the session scratchpad, never committed** (they are not project code): (a) `ode45.m` that wraps a renamed
+  copy of Octave's `ode45` (`oct_ode45.m`, copy `/usr/share/octave/8.4.0/m/ode/private/` next to it) and returns a MATLAB-style
+  `sol` with `stats.nsteps`; (b) `deval.m` that re-integrates to the requested times; (c) a tiny runner that executes each
+  `test*` local function with a test-case object implementing `verifyEqual/LessThan/True/Error/...`; (d) no-op stand-ins for
+  `theme`, `tiledlayout`, `nexttile`, `subtitle`, `yline`, `exportgraphics` to run demo logic; (e) an `oscar_params` wrapper with
+  hand-typed OSCAR 7 values (m 1.3733 kg, k0 970.2 N/m, c0 = 2·0.173·√(m·k0) ≈ 12.63 N·s/m, kc = k0) because Octave has no
+  `readtable`, so `identify_oscar7`/Lab 1/Lab 2 loaders cannot run there.
+- Octave results are evidence, not proof: every step checked this way stays "needs a MATLAB run" until Vince runs it.
+
+---
+
 ## Contents
 
+0. **Session handoff — where we left off / next step**
 1. What we're building and how it's marked
 2. Decisions (all settled)
 3. Ground rules

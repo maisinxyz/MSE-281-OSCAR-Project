@@ -97,12 +97,57 @@ function testUnknownOverrideErrors(tc)
 tc.verifyError(@() oscar_params('ta_caseC', 'mass', 2), 'oscar_params:unknownField');
 end
 
-function testOscar7PresetsNotYetAvailable(tc)
-% Until S2.9 (identify_oscar7), the OSCAR 7 presets must refuse clearly.
-if exist('identify_oscar7', 'file') == 2
-    return
+function testOscar7PresetsHaveProvenance(tc)
+for name = {'oscar7_1200g_medium', 'oscar7_600g_small', 'oscar7_800g_small', 'oscar7_1200g_small'}
+    p = oscar_params(name{1});
+    keys = numericKeys(p, '');
+    for i = 1:numel(keys)
+        tc.verifyTrue(isfield(p.src, keys{i}) && ~isempty(p.src.(keys{i})), [name{1} ' ' keys{i}]);
+        tc.verifyTrue(isfield(p.units, keys{i}) && ~isempty(p.units.(keys{i})), [name{1} ' ' keys{i}]);
+    end
+    tc.verifySubstring(p.src.m, 'REAL OSCAR 7');
+    tc.verifySubstring(p.src.k0, 'REAL OSCAR 7');
+    tc.verifyEqual(p.label, source_label('MODEL'));     % simulations are MODEL, not data
+    tc.verifyFalse(p.engaged);
 end
-tc.verifyError(@() oscar_params('oscar7_1200g_medium'), 'oscar_params:needsPhase2');
+end
+
+function testOscar7MediumMatchesS24(tc)
+% S2.4 / S2.9 values (corrected-zeta convention, DESIGN_LOG S2.4)
+id7 = identify_oscar7();
+p = oscar_params('oscar7_1200g_medium');
+tc.verifyEqual(p.m, 1.3733, 'AbsTol', 5e-4);
+tc.verifyEqual(p.k0, 970.2, 'AbsTol', 0.5);
+tc.verifyEqual(p.c0, 12.62, 'AbsTol', 0.01);                  % plan S2.9: c0 ~ 12.6 N*s/m
+tc.verifyEqual(p.c0/(2*sqrt(p.m*p.k0)), 0.1729, 'AbsTol', 5e-4);
+tc.verifyEqual([p.m p.k0 p.c0], [id7.m_1200 id7.k0_medium id7.c0_medium], 'RelTol', 1e-14);
+tc.verifyEqual(p.kc, p.k0);                                     % ASSUMED default kc = k0
+tc.verifySubstring(p.src.kc, 'ASSUMED');
+tc.verifySubstring(p.src.kc, 'not identifiable');
+% medium model reproduces the measured B2 period
+tc.verifyEqual(sqrt(p.k0/p.m - (p.c0/(2*p.m))^2), 2*pi/0.24, 'RelTol', 1e-12);
+end
+
+function testOscar7SmallPresets(tc)
+id7 = identify_oscar7();
+loads = [0.6 0.8 1.2];
+names = {'oscar7_600g_small', 'oscar7_800g_small', 'oscar7_1200g_small'};
+for i = 1:3
+    p = oscar_params(names{i});
+    tc.verifyEqual(p.m, loads(i) + id7.m_extra, 'AbsTol', 1e-12);
+    tc.verifyEqual(p.k0, id7.k_small, 'RelTol', 1e-14);
+    tc.verifyEqual(p.k0, 421.7, 'AbsTol', 0.5);
+    tc.verifySubstring(p.src.c0, 'clipped');
+end
+end
+
+function testIdentifyOscar7Cached(tc)
+a = identify_oscar7();
+b = identify_oscar7();
+tc.verifyEqual(a, b);
+tc.verifyEqual(a.m_extra, 0.1733, 'AbsTol', 5e-4);
+tc.verifyEqual(a.source.m_extra, 'REAL OSCAR 7 (Lab 1): 1/wn^2 fit (fit_k_mextra)');
+tc.verifyTrue(isfield(a, 'k0_band'));
 end
 
 % ---------- helper: numeric/logical leaf keys of a params struct ----------

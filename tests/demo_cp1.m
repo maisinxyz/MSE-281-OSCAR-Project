@@ -59,14 +59,11 @@ end
 writetable(T1, fullfile(tabDir, 'lab1_identification.csv'));
 
 %% Part 3 (S2.6): Lab 1 overlay. ADJUST c0 on B2, EVALUATE on D1 and D2 (same configuration)
-% OSCAR 7, 1200 g, medium springs: m, k0 from S2.4; c0 from B2's corrected log decrement.
-% (S2.9 packages exactly these numbers as the preset 'oscar7_1200g_medium'.)
-pB2 = oscar_params('demo_underdamped', 'm', fk.m_1200, 'k0', fk.k0_medium, ...
-    'c0', 2*fk.m_1200*fk.zeta_medium*fk.wn_medium);
+% OSCAR 7, 1200 g, medium springs (S2.9 preset): m, k0 from S2.4; c0 from B2's corrected log decrement.
+pB2 = oscar_params('oscar7_1200g_medium');
 B2 = L1.trials(strcmp({L1.trials.label}, 'B2'));
 zRawB2 = log_decrement(B2.t_s, B2.peaks_raw_mm, []).zeta;
-pRaw = oscar_params('demo_underdamped', 'm', fk.m_1200, 'k0', fk.k0_medium, ...
-    'c0', 2*fk.m_1200*zRawB2*fk.wn_medium);
+pRaw = oscar_params('oscar7_1200g_medium', 'c0', 2*zRawB2*sqrt(pB2.m*pB2.k0));
 fprintf('\nS2.6  Overlay model: m %.4f kg, k0 %.1f N/m, c0 %.3f N*s/m (zeta %.4f from B2 corrected); raw-zeta curve c0 %.3f\n', ...
     pB2.m, pB2.k0, pB2.c0, fk.zeta_medium, pRaw.c0);
 
@@ -131,3 +128,16 @@ legend(ax, 'Location', 'northeast');
 exportgraphics(fig, fullfile(figDir, 'cp1_dry_friction_zeta_vs_amplitude.png'), 'Resolution', 150);
 close(fig);
 fprintf('\nS2.7 [EXT] mixed viscous + Coulomb split (fit_mixed_damping): deferred until all [REQ] steps work (plan rule).\n');
+
+%% Part 5 (S2.9): identify_oscar7 -> OSCAR 7 presets
+id7 = identify_oscar7();
+fprintf('\nS2.9  identify_oscar7 [%s]\n', id7.label);
+fprintf('      m_extra   %.4f kg   (%s)\n', id7.m_extra, id7.source.m_extra);
+fprintf('      k_small   %.1f N/m   (%s)\n', id7.k_small, id7.source.k_small);
+fprintf('      k0_medium %.1f N/m   (%s)\n', id7.k0_medium, id7.source.k0_medium);
+fprintf('      c0_medium %.3f N*s/m (%s)\n', id7.c0_medium, id7.source.c0_medium);
+for nm = {'oscar7_1200g_medium', 'oscar7_600g_small', 'oscar7_800g_small', 'oscar7_1200g_small'}
+    p = oscar_params(nm{1});
+    fprintf('      preset %-20s m %.4f kg  k0 %6.1f N/m  c0 %6.3f N*s/m  zeta %.4f  wn %.2f rad/s\n', ...
+        nm{1}, p.m, p.k0, p.c0, p.c0/(2*sqrt(p.m*p.k0)), sqrt(p.k0/p.m));
+end

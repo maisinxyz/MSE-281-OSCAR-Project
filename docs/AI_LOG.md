@@ -42,3 +42,8 @@ One line per generated file. The report's AI-use statement is built from this ta
 | 2026-11-23 | `tests/demo_cp1.m` (part 3) | Overlay figure `cp1_lab1_overlay.png`, residual table `lab1_overlay_residuals.csv` | Figure inspected; residuals B2 0/0, D1 −1.77 mm, D2 −5.07/−3.32 mm | |
 | 2026-11-23 | `analysis/lab1_dry_friction.m` | Whole file (corrected ζ per peak pair vs amplitude, trend, explanation) | `test_lab1_identification/testDryFrictionEvidence` (0.111/0.128/0.130/0.173) | |
 | 2026-11-23 | `tests/demo_cp1.m` (part 4; S2.8 complete) | Dry-friction figure `cp1_dry_friction_zeta_vs_amplitude.png`; demo runs S2.2→S2.7 end to end | Figure inspected; 5/5 tests | |
+| 2026-11-23 | `analysis/identify_oscar7.m` | Whole file (cached Lab 1 identification chain, measured-value overrides, provenance per value) | `test_params` OSCAR 7 tests | |
+| 2026-11-23 | `models/oscar7_measured.m` | Whole file (fill-in register F1–F3 hook, all NaN) | `identify_oscar7` uses fit when NaN | |
+| 2026-11-23 | `models/oscar_params.m` (edit) | OSCAR 7 presets switched on; PROVISIONAL fallback removed | `tests/test_params.m` 12/12 | |
+| 2026-11-23 | `tests/test_params.m` (edit) | OSCAR 7 preset tests vs S2.4 values | Watched fail (4 new tests), then pass | |
+| 2026-11-23 | `tests/demo_cp1.m` (part 3 edit, part 5) | Overlay now uses the `oscar7_1200g_medium` preset; prints identify_oscar7 + presets | Residual table byte-identical before/after | |

@@ -6,7 +6,7 @@ function p = oscar_params(name, varargin)
 %   Every numeric field carries its units and its source:
 %     p.units.<key>, p.src.<key>   where <key> = field path joined by '_' (p.fric.Fc -> 'fric_Fc').
 %   Source strings start with one of: TA SIMULATION / MODEL / ILLUSTRATIVE / ASSUMED /
-%   REAL OSCAR 7 / PROVISIONAL / user override.
+%   REAL OSCAR 7 / user override.
 %
 %   Fields (all SI):
 %     m [kg]        total moving mass of the cart (cart + load)
@@ -33,7 +33,11 @@ function p = oscar_params(name, varargin)
 %     ta_caseC                       TA Case C, adds cm = 1.2 (EXT)
 %     illustrative_appendixA         handout Appendix A numbers, ILLUSTRATIVE only
 %     demo_underdamped / _critical / _overdamped   OSCAR 7 m, k0 with zeta = 0.2 / 1 / 2 (MODEL)
-%     oscar7_*                       OSCAR 7 presets: available after S2.9 (identify_oscar7)
+%     oscar7_1200g_medium (default)  OSCAR 7, 1.2 kg load, medium springs; c0 equivalent viscous
+%                                    (friction folded in, use with friction OFF, D9); kc ASSUMED = k0
+%     oscar7_600g_small / _800g_small / _1200g_small   small springs, c0 from each run's corrected zeta
+%   OSCAR 7 values are COMPUTED by identify_oscar7 (Lab 1 data), never typed in. Their label is
+%   MODEL: a simulation with parameters identified from REAL OSCAR 7 data is still a model.
 %
 %   Source: IMPLEMENTATION_PLAN.md §4.4, S1.1; PHYSICS_NOTES.md §9.
 
@@ -90,16 +94,33 @@ switch name
         p = setf(p, 'engaged', false, '-', 'MODEL (disengaged)');
         p.label = source_label('MODEL');
 
-    otherwise
-        if startsWith(name, 'oscar7_')
-            if exist('identify_oscar7', 'file') ~= 2
-                error('oscar_params:needsPhase2', ...
-                    ['OSCAR 7 preset "%s" is computed by identify_oscar7 (S2.9). ' ...
-                     'Run Phase 2 first.'], name);
-            end
-            error('oscar_params:unknownPreset', ...
-                'OSCAR 7 preset "%s" is not defined yet (switch on in S2.9).', name);
+    case 'oscar7_1200g_medium'
+        id7 = identify_oscar7();
+        p = setf(p, 'm',  id7.m_1200,    'kg',    [id7.source.m_1200 ' (' id7.source.m_extra ')']);
+        p = setf(p, 'k0', id7.k0_medium, 'N/m',   id7.source.k0_medium);
+        p = setf(p, 'c0', id7.c0_medium, 'N*s/m', id7.source.c0_medium);
+        p = setf(p, 'kc', id7.k0_medium, 'N/m', ...
+            'ASSUMED (kc not identifiable for OSCAR 7: no engaged OSCAR data; default = k0, adjustable)');
+        p = setf(p, 'engaged', false, '-', 'MODEL (Lab 1 configuration: disengaged)');
+        p.label = source_label('MODEL');
+
+    case {'oscar7_600g_small', 'oscar7_800g_small', 'oscar7_1200g_small'}
+        id7 = identify_oscar7();
+        loads = struct('oscar7_600g_small', 0.6, 'oscar7_800g_small', 0.8, 'oscar7_1200g_small', 1.2);
+        run = id7.small([id7.small.load_kg] == loads.(name));
+        p = setf(p, 'm',  run.m,       'kg',  sprintf('%g kg load + m_extra (%s)', run.load_kg, id7.source.m_extra));
+        p = setf(p, 'k0', id7.k_small, 'N/m', id7.source.k_small);
+        clip = '';
+        if run.clipped
+            clip = '; first peak clipped at 41.08 mm, so zeta is biased low';
         end
+        p = setf(p, 'c0', run.c0, 'N*s/m', sprintf(['REAL OSCAR 7 (Lab 1): equivalent viscous, ' ...
+            '2 zeta sqrt(m k) with %s corrected zeta %.4f%s'], run.label, run.zeta_corr, clip));
+        p = setf(p, 'kc', 0, 'N/m', 'MODEL (disengaged)');
+        p = setf(p, 'engaged', false, '-', 'MODEL (Lab 1 configuration: disengaged)');
+        p.label = source_label('MODEL');
+
+    otherwise
         error('oscar_params:unknownPreset', ...
             'Unknown preset "%s". Known: %s.', name, strjoin(preset_names(), ', '));
 end
@@ -123,7 +144,7 @@ end
 function names = preset_names()
 names = {'ta_partA_c4', 'ta_partA_c20', 'ta_engaged_required', 'ta_caseC', ...
     'illustrative_appendixA', 'demo_underdamped', 'demo_critical', 'demo_overdamped', ...
-    'oscar7_* (after S2.9)'};
+    'oscar7_1200g_medium', 'oscar7_600g_small', 'oscar7_800g_small', 'oscar7_1200g_small'};
 end
 
 function p = defaults()
@@ -166,20 +187,12 @@ p = setf(p, 'mot.A', 0.010, 'm', 'ASSUMED (crank radius, as TA simulator A = 10 
 end
 
 function [m, k0, srcM, srcK] = oscar7_mass_stiffness()
-% OSCAR 7, 1200 g load, medium springs. Computed by identify_oscar7 once it
-% exists (S2.9). Until then: the plan's estimates, labelled PROVISIONAL.
-if exist('identify_oscar7', 'file') == 2
-    id7 = identify_oscar7();
-    m = id7.m_1200;
-    k0 = id7.k0_medium;
-    srcM = 'REAL OSCAR 7 (Lab 1): 1.2 kg load + m_extra from identify_oscar7';
-    srcK = 'REAL OSCAR 7 (Lab 1): k0_medium from identify_oscar7';
-else
-    m = 1.374;
-    k0 = 948;
-    srcM = 'PROVISIONAL (plan estimate 1.2 + 0.174 kg; replaced by identify_oscar7 in S2.9)';
-    srcK = 'PROVISIONAL (plan estimate; replaced by identify_oscar7 in S2.9)';
-end
+% OSCAR 7, 1200 g load, medium springs, from identify_oscar7 (Lab 1 data).
+id7 = identify_oscar7();
+m = id7.m_1200;
+k0 = id7.k0_medium;
+srcM = [id7.source.m_1200 ' (' id7.source.m_extra ')'];
+srcK = id7.source.k0_medium;
 end
 
 function p = setf(p, path, value, units, src)

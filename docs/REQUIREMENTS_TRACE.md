@@ -9,18 +9,18 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | FBDs + assumptions, both configurations | paper (PAPER_WORK 1.1–1.2, 2.1–2.3) | todo |
 | First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | todo |
 | Own ode45 integration, discontinuity splitting | S1.3 | done (2026-11-23, test_simulate) |
-| Underdamped / critical / overdamped | S2.2 | todo |
-| Independent time-domain verification | S2.2, S3.1 tests | todo |
+| Underdamped / critical / overdamped | S2.2 | done (test_free_msd, cp1_damping_cases.png) |
+| Independent time-domain verification | S2.2, S3.1 tests | in progress (S2.2 closed forms done; S3.1 pending) |
 
 **Lab 1/2 data and time-domain identification (20)**
 
 | Requirement | Plan step(s) | Status |
 |---|---|---|
 | Own records, labelled | S1.4, Tab 6 | in progress (S1.4 loaders done; Tab 6 pending) |
-| Log decrement raw vs corrected, flags | S2.3, S2.5 | todo |
-| Overlay + adjusted equivalent viscous | S2.6 | todo |
-| k/m_extra with uncertainty | S2.4 | todo |
-| Dry-friction amplitude dependence | S2.7 | todo |
+| Log decrement raw vs corrected, flags | S2.3, S2.5 | done (test_log_decrement, lab1_identification.csv) |
+| Overlay + adjusted equivalent viscous | S2.6 | done (cp1_lab1_overlay.png, lab1_overlay_residuals.csv) |
+| k/m_extra with uncertainty | S2.4 | done (test_fit_k_mextra; see DESIGN_LOG S2.4) |
+| Dry-friction amplitude dependence | S2.7 | done (REQ part; EXT split deferred) |
 | Step import, metrics, "not applicable" | S3.6, S3.7 | todo |
 | Applicability check beside every number | S2.3, S3.6, S4.5 | todo |
 

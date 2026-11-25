@@ -49,7 +49,7 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [x] `analysis/frf_from_timeseries.m`: sine-fit the TA raw sweep files. Keep the 1.25/1.5/1.75 Hz points summary-only (S4.3)
 - [x] `analysis/pointwise_id.m`: a, b, ωn, ζ with the 1−a > 0 guard, the φ = −90° case, and a validity note (not valid for Case C / X/U) (S4.5)
 - [x] Poles in the s-plane for each linear subsystem (S4.4 `poles_zeros`; plot comes with demo_cp3)
-- [ ] Likely-order hypothesis with evidence (slope, phase trend, poles) and limits
+- [x] Likely-order hypothesis with evidence (slope, phase trend, poles) and limits (S4.7 `order_hypothesis`; MATLAB run pending)
 - [ ] Lab 2 comparison: TA X/Yₘ vs model. X/U row = "not available — no PWM data"
 - [x] `tests/test_frf.m` (sim-vs-theory gain/phase, TA refit) + `tests/test_pointwise.m` (round trip)
 

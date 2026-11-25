@@ -50,6 +50,7 @@ directly to `main`; do not create feature branches or PRs unless Vince asks. The
 | S5.1 friction (coulomb_stick loop) | **done**, MATLAB-verified Nov 25 (167/167) (Sonnet subagent, reviewed) | `tests/test_friction.m` (14), `models/friction_events.m`, `oscar_simulate` stick/slip loop |
 | S4.4 `poles_zeros` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/poles_zeros.m`, `tests/test_poles_zeros.m`; s-plane plot comes with demo_cp3/GUI |
 | S4.5 `pointwise_id` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/pointwise_id.m`, `tests/test_pointwise.m`; table/readout come with demo_cp3 (S4.6) and the GUI |
+| S4.7 `order_hypothesis` | **written + Octave-checked; needs a MATLAB run** (Sonnet subagent, reviewed) | `analysis/order_hypothesis.m`, `tests/test_order_hypothesis.m` (11) |
 | S4.1–S4.3 FRF theory / sim / sine fit | **done**, MATLAB-verified Nov 25 (167/167) (functions from S3.4; `test_frf` by a Sonnet subagent, reviewed) | `tests/test_frf.m` (13): sim vs theory for all 5 I/O pairs; TA 1–6 Hz refit vs summary 0.115 % / 0.002° |
 | S3.9–S3.10 friction in engaged step/sine + demo_cp2 finish | **done**, MATLAB-verified Nov 25 (167/167; read-outs exact); figure eye check pending (Sonnet subagent, reviewed) | `tests/test_friction_engaged.m` (7), `analysis/friction_stick_band.m`, `analysis/friction_sine_gain.m`, `demo_cp2` part 7 → `cp2_friction_step_sine.png` |
 | S4.6–S4.8, S4.10 → S8 | todo | §0.3 below; plan §8 onward |
@@ -61,7 +62,7 @@ Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 **Nov 25 (later): `run_all_tests` 167/167 and `demo_cp2` parts 1–7 in MATLAB, every read-out exact (S3.7–S3.9, S4.2–S4.5, S5.1 closed). Pending: eye check + commit of `cp2_lab2_partA*.png`, `cp2_friction_step_sine.png`.** Earlier: **Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.6 closed Nov 25 (MATLAB 103/103). **Vince's project folder is now `~/Projects/OSCAR Digital Twin`** (re-cloned Nov 25: the old `~/Documents/MATLAB/...` copy was in iCloud, which kept creating `… 2` / `… 3` duplicates inside `.git` and broke pull/push; never put the repo back in an iCloud-synced folder). Pending: commit the cp2 figures rendered in the new folder. Commands for future steps:
 
 ```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect 167/167 (20 test files; new since 103: lab2_partA 7, delta_kc 5,
+cd '<project folder>'; startup_oscar; run_all_tests    % expect 178/178 (21 test files; + order_hypothesis 11; new since 103: lab2_partA 7, delta_kc 5,
                                                        %  friction 14, poles_zeros 10, frf 13, pointwise 9, friction_engaged 7)
 demo_cp2                                               % parts 1-7; writes all cp2 PNGs incl. cp2_lab2_partA*.png, cp2_friction_step_sine.png
 ```
@@ -92,7 +93,7 @@ AI_LOG "Still to do" notes to "MATLAB run passed <date>" and mark the steps done
 Plan text is in §8 (S4.6, S4.7, S4.8). Building blocks exist: `frf_theory`, `frf_by_simulation`, `frf_from_timeseries`,
 `load_lab2_summary` (XYm summary + raw windows), `poles_zeros`, `pointwise_id` (normalized M, 1−a check, validity by ioType).
 
-1. **S4.7 `analysis/order_hypothesis.m`** + `tests/test_order_hypothesis.m` first (pure function, Octave-testable):
+1. ~~S4.7 `order_hypothesis`~~ **done (Octave; needs MATLAB)** — `analysis/order_hypothesis.m` + `tests/test_order_hypothesis.m` (pure function, Octave-testable):
    evidence = high-frequency slope (dB/dec over the top decade), phase start/min/end, pole/zero count from `poles_zeros`;
    output hypothesis + evidence lines + limitations. Tests: X/F and X/Ym → −40 dB/dec, phase → −180°, "two poles";
    X/Ym_caseC → −20 dB/dec, phase min ≈ −144° near 2.45 Hz recovering toward −90° → "two poles and one zero; don't infer order

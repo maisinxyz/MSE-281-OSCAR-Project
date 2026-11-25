@@ -7,7 +7,8 @@
 %   Part 2 (S3.4): DC motor alone, step response and Omega/U, Theta/U FRFs.
 %   Part 3 (S3.5): idealized motor -> crank -> prescribed ym -> cart (motor_to_ym).
 %   Part 4 (S3.6): step_metrics on simulated Lab 2 Part A steps, with applicability checks.
-%   Later parts (S3.7-S3.9) are added as those steps are built.
+%   Part 5 (S3.7): Lab 2 Part A step files (TA SIMULATION) imported, metrics, model overlay, c comparison.
+%   Later parts (S3.8-S3.9) are added as those steps are built.
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
 %   Run:  startup_oscar; demo_cp2
@@ -268,6 +269,101 @@ for n = {'ta_partA_c4', 'ta_partA_c20'}
     end
 end
 fprintf('      (NaN = not applicable; definitions: step_metrics(...).definitions)\n');
+
+%% Part 5 (S3.7): Lab 2 Part A step import and comparison (TA SIMULATION, not hardware)
+% Part A is a direct-force step (Case A) on a two-spring cart, not the motor-engaged OSCAR.
+dA = fullfile(root, 'data', 'lab2', 'partA_step');
+files = {'partA_step_trial1_c4.csv', 'partA_step_trial2_c20.csv'};
+tabDir = fullfile(root, 'report', 'tables');
+fprintf('\nS3.7  Lab 2 Part A step files (%s): input F [N] -> output cart x [m]\n', source_label('TA_SIM'));
+fprintf('      Part A is a direct-force step (Case A) on a two-spring cart, not the motor-engaged OSCAR.\n');
+rows = {};
+fig = figure('Visible', 'off', 'Position', [100 100 1100 640]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact');
+title(tl, {'Lab 2 Part A: direct-force step (Case A) on a two-spring cart, NOT the motor-engaged OSCAR', ...
+    sprintf('Markers: %s (every 20th sample).  Line: %s (ode45) with the file''s own m, k, c, F_0, onset', ...
+    source_label('TA_SIM'), source_label('MODEL'))}, 'FontSize', 10);
+for i = 1:2
+    L = load_lab2_sim(fullfile(dA, files{i}));
+    P = L.params;
+    pA = oscar_params('ta_partA_c4', 'm', P.m_kg, 'k0', P.k_total_N_m, 'c0', P.c_N_s_m);
+    rA5 = oscar_simulate(pA, make_input('step_F', 'F0', P.step_force_N, 't_s', P.step_onset_s), [L.t_s(1) L.t_s(end)]);
+    cmp = compare_model_data(rA5, L);
+    smD = step_metrics(L.t_s, L.x_m, P.step_onset_s);
+    smM = step_metrics(rA5.t, rA5.x, P.step_onset_s);
+    fprintf('      trial %d (%s): m %g kg, k %g N/m, c %g N*s/m, F0 %g N at %g s; %d samples\n', ...
+        i, files{i}, P.m_kg, P.k_total_N_m, P.c_N_s_m, P.step_force_N, P.step_onset_s, L.n);
+    fprintf('        model vs TA: RMSE %.2e mm, max |r| %.2e mm\n', cmp.rmse_mm, cmp.maxabs_mm);
+    for src = {'TA SIMULATION', 'MODEL'}
+        if strcmp(src{1}, 'MODEL'); sm = smM; else; sm = smD; end
+        note = strjoin(sm.reason, ' ');
+        rows(end+1, :) = {i, P.c_N_s_m, src{1}, sm.PO, sm.tp, sm.Td, sm.zeta1, sm.wn1, ...
+            sm.rise_10_90, sm.settling_2pct, note}; %#ok<SAGROW>
+        fprintf('        %-13s PO %7.3f %%  tp %.4f  Td %.4f  zeta1 %.4f  wn1 %.4f  rise %.4f  settle %.4f\n', ...
+            src{1}, sm.PO, sm.tp, sm.Td, sm.zeta1, sm.wn1, sm.rise_10_90, sm.settling_2pct);
+    end
+    if ~isempty(smD.reason)
+        fprintf('        note: %s\n', strjoin(smD.reason, ' '));
+    end
+    k20 = 1:20:L.n;
+    axF = nexttile(tl, i); grid(axF, 'on'); hold(axF, 'on');
+    plot(axF, L.t_s(k20), L.F_N(k20), '.', 'Color', [0.85 0.33 0.10], 'MarkerSize', 8, 'DisplayName', source_label('TA_SIM'));
+    plot(axF, rA5.t, rA5.input, '-', 'Color', [0.3 0.3 0.3], 'LineWidth', 1, 'DisplayName', source_label('MODEL'));
+    headroom(axF, L.F_N); ylabel(axF, 'input F (N)'); legend(axF, 'Location', 'northeast');
+    title(axF, sprintf('Trial %d (c = %g N s/m): INPUT force step %g N', i, P.c_N_s_m, P.step_force_N));
+    axX = nexttile(tl, i + 2); grid(axX, 'on'); hold(axX, 'on');
+    plot(axX, L.t_s(k20), mm(L.x_m(k20)), 'o', 'MarkerSize', 3, 'Color', [0.85 0.33 0.10], 'DisplayName', source_label('TA_SIM'));
+    plot(axX, rA5.t, mm(rA5.x), '-', 'Color', [0 0.45 0.74], 'LineWidth', 1.2, ...
+        'DisplayName', sprintf('%s, RMSE %.1e mm', source_label('MODEL'), cmp.rmse_mm));
+    headroom(axX, mm(L.x_m)); ylabel(axX, 'output cart x (mm)'); xlabel(axX, 't (s)');
+    legend(axX, 'Location', 'northeast');
+    if smD.applicable.PO
+        title(axX, sprintf('OUTPUT x: PO %.2f %%, \\zeta_1 %.4f, \\omega_{n1} %.3f rad/s', smD.PO, smD.zeta1, smD.wn1));
+    else
+        title(axX, 'OUTPUT x: no overshoot \rightarrow PO, \zeta_1, \omega_{n1} not applicable');
+    end
+    linkaxes([axF axX], 'x');
+    if i == 2
+        L2t2 = L;                                        % kept for the c comparison below
+    end
+end
+exportgraphics(fig, fullfile(figDir, 'cp2_lab2_partA.png'), 'Resolution', 150);
+close(fig);
+Tm = cell2table(rows, 'VariableNames', {'trial', 'c_N_s_m', 'source', 'PO_pct', 'tp_s', 'Td_s', 'zeta1', ...
+    'wn1_rad_s', 'rise_10_90_s', 'settling_2pct_s', 'note'});
+writetable(Tm, fullfile(tabDir, 'cp2_partA_metrics.csv'));
+
+% ---- "compare trial simulations" for the monotonic trial 2 ----
+P = L2t2.params;
+cs = [10 20 30];
+fig = figure('Visible', 'off', 'Position', [100 100 860 480]);
+theme(fig, 'light');
+ax = axes(fig); grid(ax, 'on'); hold(ax, 'on');
+k20 = 1:20:L2t2.n;
+plot(ax, L2t2.t_s(k20), mm(L2t2.x_m(k20)), 'ko', 'MarkerSize', 3, 'DisplayName', [source_label('TA_SIM') ' trial 2']);
+rmseC = zeros(size(cs));
+for j = 1:numel(cs)
+    pC5 = oscar_params('ta_partA_c4', 'm', P.m_kg, 'k0', P.k_total_N_m, 'c0', cs(j));
+    rC5 = oscar_simulate(pC5, make_input('step_F', 'F0', P.step_force_N, 't_s', P.step_onset_s), [L2t2.t_s(1) L2t2.t_s(end)]);
+    rmseC(j) = compare_model_data(rC5, L2t2).rmse_mm;
+    plot(ax, rC5.t, mm(rC5.x), 'LineWidth', 1.3, 'DisplayName', ...
+        sprintf('%s c = %g N s/m (\\zeta = %.3f): RMSE %.3g mm', source_label('MODEL'), cs(j), ...
+        cs(j)/(2*sqrt(P.m_kg*P.k_total_N_m)), rmseC(j)));
+end
+[~, jBest] = min(rmseC);
+xlim(ax, [P.step_onset_s - 0.2, P.step_onset_s + 3]);
+headroom(ax, mm(L2t2.x_m)); xlabel(ax, 't (s)'); ylabel(ax, 'cart x (mm)');
+legend(ax, 'Location', 'southeast');
+title(ax, {'Trial 2 is monotonic: \zeta is not identifiable from PO, so compare whole-curve RMSE', ...
+    sprintf('Best: c = %g N s/m (selected by RMSE over the record, not by PO). Case A direct force, not the OSCAR', cs(jBest))});
+exportgraphics(fig, fullfile(figDir, 'cp2_lab2_partA_trial2_c_compare.png'), 'Resolution', 150);
+close(fig);
+fprintf('      trial 2, compare trial simulations: c = %s N*s/m -> RMSE %s mm; best c = %g\n', ...
+    mat2str(cs), mat2str(rmseC, 3), cs(jBest));
+fprintf('      A single zeta is not identifiable from PO for a monotonic response; c = %g is selected by whole-curve RMSE, not by PO.\n', cs(jBest));
+fprintf('      -> %s, %s, %s\n', fullfile(figDir, 'cp2_lab2_partA.png'), ...
+    fullfile(figDir, 'cp2_lab2_partA_trial2_c_compare.png'), fullfile(tabDir, 'cp2_partA_metrics.csv'));
 
 % =========================================================================
 function headroom(ax, y)

@@ -4,7 +4,9 @@
 %                  prescribed ym step (10 mm) and a ym sine (10 mm, 2 Hz).
 %   Part 1b (S3.2, EXT): TA engaged cart, required model vs Lab 2 Case C (cable damping cm):
 %                  the numerator zero makes PO-based zeta biased low.
-%   Later parts (S3.4-S3.9) are added as those steps are built.
+%   Part 2 (S3.4): DC motor alone, step response and Omega/U, Theta/U FRFs.
+%   Part 3 (S3.5): idealized motor -> crank -> prescribed ym -> cart (motor_to_ym).
+%   Later parts (S3.6-S3.9) are added as those steps are built.
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
 %   Run:  startup_oscar; demo_cp2
@@ -49,7 +51,7 @@ for r = runs
         'DisplayName', sprintf('output x(t), cart (%s, %d ode45 steps)', source_label('MODEL'), res.nsteps));
     if strcmp(r.name, 'step')
         yline(ax2, xmm(end), 'k:', sprintf('x at t = %g s: %.3f mm', res.t(end), xmm(end)), ...
-            'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
+            'LabelHorizontalAlignment', 'right', 'HandleVisibility', 'off');
     end
     xlabel(ax2, 't (s)'); ylabel(ax2, 'output x (mm)'); headroom(ax2, xmm); legend(ax2, 'Location', 'northeast');
     linkaxes([ax1 ax2], 'x');
@@ -185,6 +187,69 @@ end
 exportgraphics(fig, fullfile(figDir, 'cp2_motor_frf.png'), 'Resolution', 150);
 close(fig);
 fprintf('      -> %s, %s\n', fullfile(figDir, 'cp2_motor_step.png'), fullfile(figDir, 'cp2_motor_frf.png'));
+
+%% Part 3 (S3.5): idealized motor -> crank -> prescribed ym -> cart
+% (a) prescribed ym step vs (b) motor command step -> theta keeps rotating -> crank ym = A sin(theta)
+pT = oscar_params('ta_engaged_required');               % TA engaged cart: fn = 1.42 Hz, light damping
+wn = sqrt((pT.k0 + pT.kc)/pT.m);
+banner3 = ['Actuator displacement is prescribed; no cable-load feedback on the motor. ' ...
+    'No quantitative PWM\rightarrowcart prediction is claimed.'];
+fprintf('\nS3.5  Idealized motor -> crank -> cart (%s cart settings, %s motor)\n', ...
+    source_label('TA_SIM'), source_label('MODEL_ASSUMED'));
+fprintf('      Actuator displacement is prescribed; no cable-load feedback on the motor. No quantitative PWM->cart prediction is claimed.\n');
+
+% (a) motor-position step: ym jumps 10 mm (an ideal position actuator)
+inA = make_input('step_ym', 'Y0', 0.010, 't_s', 0.2);
+rA = oscar_simulate(pT, inA, [0 20]);
+xssA = frf_theory(pT, 0, 'X/Ym').H0 * 0.010;
+fprintf('      (a) %s: x(end) = %.3f mm (kc/(k0+kc) Y0 = %.3f mm)\n', inA.desc, mm(rA.x(end)), mm(xssA));
+
+% (b) motor command step chosen so the crank turns at the cart's natural frequency
+u0b = wn / pT.mot.K;
+inB_u = make_input('step_u', 'u0', u0b, 't_s', 0);
+inB = motor_to_ym(pT, inB_u, [0 20]);
+rB = oscar_simulate(pT, inB, [0 20]);
+lastB = rB.t >= rB.t(end) - 2*2*pi/wn;
+XampB = (max(rB.x(lastB)) - min(rB.x(lastB)))/2;
+XexpB = frf_theory(pT, wn, 'X/Ym').mag * pT.mot.A;
+fprintf(['      (b) u step %.4f at 0 s -> motor speed K u0 = %.3f rad/s -> crank ym sine at %.4f Hz ' ...
+    '(cart fn = %.4f Hz), A = %g mm\n'], u0b, pT.mot.K*u0b, pT.mot.K*u0b/(2*pi), wn/(2*pi), mm(pT.mot.A));
+fprintf(['          cart amplitude over the last 2 cycles = %.2f mm; steady-state |X/Ym(j wn)| A = %.2f mm ' ...
+    '(build-up time constant 1/(zeta wn) = %.2f s); %d ode45 steps\n'], ...
+    mm(XampB), mm(XexpB), 2*pT.m/pT.c0, rB.nsteps);
+
+fig = figure('Visible', 'off', 'Position', [100 100 1100 640]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact');
+title(tl, {'Idealized motor + cart:  (a) prescribed y_m step   vs   (b) motor command step \rightarrow crank y_m = A sin \theta', ...
+    banner3, ...
+    sprintf('Source: %s (ode45). Cart: %s values m 1, k_0 40, c_0 0.8, k_c 40.  Motor \\tau %g s, K %g, crank A %g mm: ASSUMED', ...
+    source_label('MODEL'), source_label('TA_SIM'), pT.mot.tau, pT.mot.K, mm(pT.mot.A))}, 'FontSize', 10);
+ax = nexttile(tl, 1); grid(ax, 'on'); hold(ax, 'on');
+plot(ax, rA.t, mm(rA.ym), 'LineWidth', 1.4, 'Color', [0.85 0.33 0.10]);
+headroom(ax, mm(rA.ym)); ylabel(ax, 'input y_m (mm)');
+title(ax, '(a) INPUT: prescribed y_m step 10 mm at 0.2 s');
+ax2 = nexttile(tl, 3); grid(ax2, 'on'); hold(ax2, 'on');
+plot(ax2, rA.t, mm(rA.x), 'LineWidth', 1.4, 'Color', [0 0.45 0.74]);
+yline(ax2, mm(xssA), 'k--', sprintf('k_c/(k_0+k_c) Y_0 = %.1f mm', mm(xssA)), 'LabelHorizontalAlignment', 'right');
+headroom(ax2, mm(rA.x)); ylabel(ax2, 'output cart x (mm)'); xlabel(ax2, 't (s)');
+title(ax2, '(a) OUTPUT: cart rings, then settles');
+ax3 = nexttile(tl, 2); grid(ax3, 'on'); hold(ax3, 'on');
+plot(ax3, rB.t, mm(rB.ym), 'LineWidth', 1.0, 'Color', [0.85 0.33 0.10]);
+headroom(ax3, mm(rB.ym)); ylabel(ax3, 'input y_m (mm)');
+title(ax3, sprintf('(b) INPUT: u = %.3f step \\rightarrow \\theta ramps \\rightarrow y_m = A sin\\theta at %.2f Hz', ...
+    u0b, pT.mot.K*u0b/(2*pi)));
+ax4 = nexttile(tl, 4); grid(ax4, 'on'); hold(ax4, 'on');
+plot(ax4, rB.t, mm(rB.x), 'LineWidth', 1.0, 'Color', [0 0.45 0.74]);
+yline(ax4, mm(XexpB), 'k--', sprintf('steady state |X/Y_m(j\\omega_n)| A = %.1f mm', mm(XexpB)), ...
+    'LabelHorizontalAlignment', 'left');
+yline(ax4, -mm(XexpB), 'k--', 'HandleVisibility', 'off');
+headroom(ax4, mm(rB.x)); ylabel(ax4, 'output cart x (mm)'); xlabel(ax4, 't (s)');
+title(ax4, '(b) OUTPUT: crank at the cart''s f_n \rightarrow resonance build-up');
+linkaxes([ax ax2], 'x'); linkaxes([ax3 ax4], 'x');
+exportgraphics(fig, fullfile(figDir, 'cp2_motor_to_cart.png'), 'Resolution', 150);
+close(fig);
+fprintf('      -> %s\n', fullfile(figDir, 'cp2_motor_to_cart.png'));
 
 % =========================================================================
 function headroom(ax, y)

@@ -44,11 +44,11 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | Requirement | Plan step(s) | Status |
 |---|---|---|
 | Friction ON/OFF + magnitude, equivalent viscous | S5.1 | todo |
-| Decay, step behaviour, input amplitude | S5.2, S3.9 | todo |
+| Decay, step behaviour, input amplitude | S5.2, S3.9 | done (MATLAB-verified 2026-11-25; `tests/demo_cp4.m` part 1 → `cp4_friction_decay.png`, `cp4_friction_zeta_vs_amplitude.png`; step = S3.9 `cp2_friction_step_sine.png`) |
 | Accelerometer and RC integrated as states | S5.3–S5.5 | todo |
 | Reading-only vs real-motion demonstrations | S5.6 | todo |
 | Time + frequency comparison, attenuation vs lag | S5.7 | todo |
-| Viscous vs Coulomb vs mixed decay, peak-vs-number and phase-plane plots (lecture) | S5.2 | todo |
+| Viscous vs Coulomb vs mixed decay, peak-vs-number and phase-plane plots (lecture) | S5.2 | done (MATLAB-verified 2026-11-25; `cp4_friction_decay.png`, `cp4_friction_phase_plane.png`, `cp4_friction_lab1_overlay.png`, `report/tables/cp4_friction_peaks.csv`) |
 | [EXT] Coulomb with sticking / smooth tanh | S5.1 | todo |
 
 **MATLAB digital twin interface (10)**

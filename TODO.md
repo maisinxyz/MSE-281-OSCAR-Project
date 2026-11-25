@@ -50,13 +50,14 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [x] `analysis/pointwise_id.m`: a, b, ωn, ζ with the 1−a > 0 guard, the φ = −90° case, and a validity note (not valid for Case C / X/U) (S4.5); S4.6 table and 0.1 % sensitivity curve in demo_cp3 part 1 (MATLAB Nov 25)
 - [x] Poles in the s-plane for each linear subsystem (S4.4 `poles_zeros`; s-plane plot `cp3_splane.png` in demo_cp3 part 2, MATLAB Nov 25)
 - [x] Likely-order hypothesis with evidence (slope, phase trend, poles) and limits (S4.7 `order_hypothesis`; MATLAB run passed Nov 25 (178/178); demo_cp3 part 2)
+- [x] `demo_cp3` closing summary (S4.10, MATLAB Nov 25)
 - [x] Lab 2 comparison: TA X/Yₘ vs model. X/U row = "not available — no PWM data" (S4.8; demo_cp3 part 2, `analysis/lab2_xym_points.m`, MATLAB Nov 25)
 - [x] `tests/test_frf.m` (sim-vs-theory gain/phase, TA refit) + `tests/test_pointwise.m` (round trip)
 
 ## Checkpoint 4: friction, sensors, GUI, validation
 
 - [ ] `models/friction_force.m`: equivalent viscous (required) + smooth Coulomb tanh (optional, flagged)
-- [ ] Demo: friction changes cart motion. Viscous vs Coulomb peak decay (exponential vs linear)
+- [x] Demo: friction changes cart motion. Viscous vs Coulomb peak decay (exponential vs linear) (S5.2 `tests/demo_cp4.m` part 1, MATLAB Nov 25: decay, phase plane, apparent ζ vs amplitude, Lab 1 overlay)
 - [ ] `models/accel_rhs.m`: z̈ + 2ζaωa ż + ωa² z = −ẍ, â = −ωa² z. Demo: changes the reading only, cart motion unchanged
 - [ ] `models/rc_filter_rhs.m`: RC v̇f + vf = va. Time and frequency comparison, attenuation vs phase lag
 - [ ] `models/full_model_rhs.m`: cart + accelerometer + RC in one ode45 state vector

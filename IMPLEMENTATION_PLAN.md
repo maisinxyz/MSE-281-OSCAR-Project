@@ -33,8 +33,7 @@ terminal on his Mac** (`~/Projects/OSCAR Digital Twin`, MATLAB R2026b installed)
 **Branch: `main`.** Commit and push every step directly to `main`; no feature branches or PRs unless Vince asks.
 (The old `claude/next-step-xl720y` branch is merged and kept on GitHub for history only.)
 
-**First thing in a new session:** `git pull`, then do **0.2** (MATLAB run of the last unverified work and the pending figure
-commit). Only then start **0.3 NEXT STEP**.
+**First thing in a new session:** `git pull`, then do **0.2** (one MATLAB run to verify S4.7). Only then start **0.3 NEXT STEP**.
 
 ### 0.1 Status by step
 
@@ -49,39 +48,30 @@ commit). Only then start **0.3 NEXT STEP**.
 | S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
 | S3.5 motor → cart idealized demo | **done**, MATLAB-verified Nov 25 (97/97), figure eye-checked and committed (`84239ef`); re-render after the (b) title shortening pending | `tests/test_motor_to_ym.m`, `analysis/motor_to_ym.m`, `demo_cp2` part 3 |
 | S3.6 `step_metrics` | **done**, MATLAB-verified Nov 25 (103/103; demo table exact) | `tests/test_step_metrics.m` (6 tests), `analysis/step_metrics.m`, `demo_cp2` part 4 (printed table) |
-| S3.7 Lab 2 Part A import + comparison | **done**, MATLAB-verified Nov 25 (167/167; RMSE 2e-8 mm); figure eye check pending | `tests/test_lab2_partA.m` (7 tests), `analysis/compare_model_data.m`, `demo_cp2` part 5 → `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `report/tables/cp2_partA_metrics.csv` |
+| S3.7 Lab 2 Part A import + comparison | **done**, MATLAB-verified Nov 25 (167/167; RMSE 2e-8 mm); figures eye-checked + committed (`cb23643`) | `tests/test_lab2_partA.m` (7 tests), `analysis/compare_model_data.m`, `demo_cp2` part 5 → `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `report/tables/cp2_partA_metrics.csv` |
 | S3.8 Δk/Δc | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/delta_kc.m`, `tests/test_delta_kc.m` (5), `demo_cp2` part 6 → `report/tables/cp2_delta_k_c.csv` |
 | S5.1 friction (coulomb_stick loop) | **done**, MATLAB-verified Nov 25 (167/167) (Sonnet subagent, reviewed) | `tests/test_friction.m` (14), `models/friction_events.m`, `oscar_simulate` stick/slip loop |
 | S4.4 `poles_zeros` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/poles_zeros.m`, `tests/test_poles_zeros.m`; s-plane plot comes with demo_cp3/GUI |
 | S4.5 `pointwise_id` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/pointwise_id.m`, `tests/test_pointwise.m`; table/readout come with demo_cp3 (S4.6) and the GUI |
 | S4.7 `order_hypothesis` | **written + Octave-checked; needs a MATLAB run** (Sonnet subagent, reviewed) | `analysis/order_hypothesis.m`, `tests/test_order_hypothesis.m` (11) |
 | S4.1–S4.3 FRF theory / sim / sine fit | **done**, MATLAB-verified Nov 25 (167/167) (functions from S3.4; `test_frf` by a Sonnet subagent, reviewed) | `tests/test_frf.m` (13): sim vs theory for all 5 I/O pairs; TA 1–6 Hz refit vs summary 0.115 % / 0.002° |
-| S3.9–S3.10 friction in engaged step/sine + demo_cp2 finish | **done**, MATLAB-verified Nov 25 (167/167; read-outs exact); figure eye check pending (Sonnet subagent, reviewed) | `tests/test_friction_engaged.m` (7), `analysis/friction_stick_band.m`, `analysis/friction_sine_gain.m`, `demo_cp2` part 7 → `cp2_friction_step_sine.png` |
+| S3.9–S3.10 friction in engaged step/sine + demo_cp2 finish | **done**, MATLAB-verified Nov 25 (167/167; read-outs exact); figure eye-checked, re-coloured, committed (`cb23643`) (Sonnet subagent, reviewed) | `tests/test_friction_engaged.m` (7), `analysis/friction_stick_band.m`, `analysis/friction_sine_gain.m`, `demo_cp2` part 7 → `cp2_friction_step_sine.png` |
 | S4.6, S4.8, S4.10 (`demo_cp3`), then Phases 5–8 | **todo — S4.6 is next** | §0.3 below; plan §9 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
 ### 0.2 Open items to close first (MATLAB on the Mac)
 
-State at end of Nov 25: MATLAB `run_all_tests` **167/167** and `demo_cp2` parts 1–7 with every read-out exact. Since then two
-commits are **not yet MATLAB-verified**:
-- `714bc5a` **S4.7 `order_hypothesis`** (+11 tests, Octave-checked only) → `run_all_tests` must now report **178/178**.
-- `beed7d1` friction figure colours (each model one colour in both panels of `cp2_friction_step_sine.png`).
-
-Also pending: the cp2 figures rendered on the Mac (`report/figures/cp2_*.png`, `report/tables/cp2_*.csv`) are **not committed yet**.
-Vince eye-checked `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `cp2_friction_step_sine.png` on Nov 25: all correct
-except the colour mismatch fixed in `beed7d1`.
-
-Do (in a local session Claude can run these itself, see 0.7):
+State at end of Nov 25: MATLAB `run_all_tests` **167/167** and `demo_cp2` parts 1–7 with every read-out exact. All cp2 figures
+and tables are eye-checked and committed (`cb23643`, incl. the re-coloured `cp2_friction_step_sine.png`; checked by the lead Nov 25).
+**One item is still open:** `714bc5a` **S4.7 `order_hypothesis`** (+11 tests) was checked in Octave only, so `run_all_tests` must now report **178/178**:
 ```
 git pull
 matlab -batch "startup_oscar; r = run_all_tests; assert(all([r.Passed]))"   % expect 178/178
-matlab -batch "startup_oscar; demo_cp2"                                       % re-renders all cp2 figures
 ```
-Eye check `cp2_friction_step_sine.png` (Vince looks; Claude can also open the PNG): Coulomb is **yellow in both panels**,
-automatic-Xref viscous **orange in both**, fixed-Xref viscous **purple squares on a flat line** (0.8285), dashed |H| = 0.98 line on top.
-Then commit: `git add report && git commit -m "cp2 figures (S3.7, S3.9)" && git pull --rebase && git push`.
-Then mark S4.7 "done, MATLAB-verified" in 0.1 and change its AI_LOG rows from "Still to do: run in MATLAB" to "MATLAB run passed <date>".
+If it passes: mark S4.7 "done, MATLAB-verified <date>" in 0.1, change its two AI_LOG rows from "Still to do: run in MATLAB" to
+"MATLAB run passed <date>", remove "MATLAB run pending" from its TODO line, commit. Expected S4.7 numbers: X/F and X/Ym −40.06 dB/dec,
+two poles; Case C −20.04 dB/dec, phase min −144.1° at 2.448 Hz recovering to −90.5°; Theta/U integrator, lf −20 dB/dec.
 
 Reference read-outs (all MATLAB-confirmed Nov 25; use them to spot regressions):
 Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.

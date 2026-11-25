@@ -48,13 +48,14 @@ verified in real MATLAB in-session; Octave (§0.6) is only for cloud sessions. V
 | S4.6 + S4.8 + S4.10 `demo_cp3` (parts 1–2 + closing summary) | **done**, MATLAB-verified Nov 25 (182/182); figures eye-checked by Vince Nov 25 | `tests/demo_cp3.m`; new `analysis/lab2_xym_points.m` + `tests/test_lab2_xym_points.m` (4); `report/figures/cp3_*.png` (5), `report/tables/cp3_*.csv` (3) |
 | S4.9 [EXT] LS identification | todo, only after all [REQ] (REQ-first rule) | plan §9 |
 | S5.2 friction study `demo_cp4` part 1 | **done**, MATLAB-verified Nov 25 (182/182) (Sonnet subagent, reviewed); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp4.m` part 1, `report/figures/cp4_friction_*.png` (4), `report/tables/cp4_friction_peaks.csv` |
-| S5.3 → S8 | todo | §0.3 below; plan §10 onward |
+| S5.3–S5.6 sensor, RC, full-twin and reading-only tests | **done**, MATLAB-verified Nov 25 (195/195) (Haiku + Sonnet subagents, reviewed; 3 mutation checks caught) | `tests/test_sensors.m` (7), `tests/test_full_model.m` (6) |
+| S5.7 → S8 | todo | §0.3 below; plan §10 onward |
 
 Schedule check: the plan had Phase 4 on Thu–Fri Nov 26–27 and Phase 5 on Sat–Sun Nov 28–29; CP3 is done and CP4 started on Wed Nov 25, so we are ~2 days ahead.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-Nothing has to be re-run: Claude ran `run_all_tests` (182/182), `demo_cp3` and `demo_cp4` in MATLAB R2026b batch mode on Nov 25.
+Nothing has to be re-run: Claude ran `run_all_tests` (195/195), `demo_cp3` and `demo_cp4` in MATLAB R2026b batch mode on Nov 25.
 cp3 figures: eye-checked by Vince Nov 25 (all good). **Eye check only:** open the four `report/figures/cp4_friction_*.png`:
 - `cp4_friction_decay.png` (2×2; rows x0 = 250 / 100 mm): left time traces; right peak vs peak number. Coulomb (orange) is a straight
   line dropping 40 mm per peak and stops; viscous (blue, c = 1) is a geometric curve (ratio 0.641); mixed (purple) drops fastest and sticks early.
@@ -66,32 +67,33 @@ cp3 figures: eye-checked by Vince Nov 25 (all good). **Eye check only:** open th
 **If Vince reports a wrong figure, fix that first.**
 
 ```matlab
-cd '~/Projects/OSCAR Digital Twin'; startup_oscar; run_all_tests   % expect 182/182 (22 test files)
+cd '~/Projects/OSCAR Digital Twin'; startup_oscar; run_all_tests   % expect 195/195 (24 test files)
 demo_cp4                                                            % part 1: writes cp4_friction_*.png, cp4_friction_peaks.csv
 ```
 
-### 0.3 NEXT STEP: S5.3–S5.5 sensor/filter/full-model verification tests [REQ]
+### 0.3 NEXT STEP: S5.7 + S5.8 sensor/filter study — `demo_cp4` part 2 [REQ]
 
-The models already exist and run inside `oscar_simulate` (`models/accel_rhs.m`, `rc_rhs.m`, `full_rhs.m`; `test_simulate/testFullTwin`,
-`testAccelOnly`, `testRcOnly` pass), but the plan's dedicated **Verify** tests (§10 S5.3–S5.5) are missing. Params: `p.acc.wa` 800 rad/s,
-`p.acc.za` 0.02, `p.rc.R` 1e4 Ω, `p.rc.C` 1e-6 F (ILLUSTRATIVE), `p.sens.g` 1 V/(m/s²) (ASSUMED).
-1. **`tests/test_sensors.m`** (S5.3, S5.4): accelerometer driven by a sine ẍ through `oscar_simulate` + `frf_from_timeseries`:
-   |â/ẍ| → 1 (within 1e-3) well below ωa; at ωa: 1/(2ζa) = 25 (within 0.5 %) and phase −90°; matches `frf_theory('Ahat/Xdd')`.
-   RC: −3 dB (|H| = 1/√2) and −45° at fc = 1/(2πRC) = 15.92 Hz; step response vf = 1 − e^(−t/RC) within 1e-6 (CROSS-CHECK closed form).
-   Header strings: "simulated sensor parameters, not MPU-6050 settings" / "virtual analog block, not wired to the MPU-6050's I²C output".
-2. **`tests/test_full_model.m`** (S5.5): full 5-state twin vs the 2-state cart for the same input (ym step on the TA engaged preset and
-   a free release on OSCAR 7): cart x, ẋ agree within 1e-7 relative (tight `RelTol`/`AbsTol` in both runs); va = g·â.
-3. **S5.6 "changes the reading only"** (can be the same file or `demo_cp4` part 2 start): ωa 800 → 300 (or R ×10): cart trace agrees
-   within 1e-6·max|x| (not bit-identical: ode45 step control spans all 5 states — say so); â and vf change visibly. Changing Fc changes the cart.
-Test first, watch fail where the function is missing (here the functions exist, so use a mutation check instead: e.g. flip the sign of
-−ωa² z in `accel_rhs` temporarily and confirm a test fails; restore). A Haiku/Sonnet subagent can write the tests; the lead reviews and runs MATLAB.
-**Verify:** `run_all_tests` in MATLAB batch. Log (AI_LOG, DESIGN_LOG if any ruling), trace, TODO, commit, push, rewrite §0.
+Plan §10 S5.7. The models and their tests are done (S5.3–S5.6); this step makes the **figures and numbers** for the report/demo.
+Add part 2 to `tests/demo_cp4.m` (keep part 1 untouched), TA engaged preset unless stated, all runs via `oscar_simulate` subsystem `'full'`:
+1. **Time domain:** true ẍ (from the cart), â and vf for a 10 mm yₘ step: ζa = 0.02 rings at ωa (≈ 127 Hz) on top of â; the RC (fc 15.9 Hz)
+   removes the ringing but delays the signal. Repeat for ζa = 0.7 and for two RC values (e.g. R 1e4 and 1e5 Ω). Zoom panel on the first 50 ms.
+2. **"Changes the reading only" figure (S5.6):** ωa 800 → 300 (and R ×10): cart x overlaid (identical; print max difference, ≈ 1e-10 of max|x|),
+   â/vf visibly different. Plus the control: Fc 0 → 0.05 N moves the cart. Reuse the numbers `test_full_model` checks.
+3. **Frequency domain:** |·| and phase of Â/Ẍ, Vf/Va, Vf/Ẍ (`frf_theory` lines + `frf_by_simulation` markers at a few frequencies);
+   separate axes per I/O pair (rule 8). Use `poles_zeros(p,'accel')`/`('rc')` for the caption.
+4. **Trade-off numbers (printed + small CSV `report/tables/cp4_sensor_tradeoff.csv`):** RC phase lag in ms at the cart frequency
+   (TA ≈ 1.42 Hz, OSCAR 7 ≈ 4.2 Hz) and attenuation at 50 Hz, for 2–3 RC values; lower fc → more attenuation, more lag.
+5. Optional (only if quick): TA raw file's true ẍ column vs the model ẍ (validates computing ẍ inside the RHS). [EXT] Lab 3 RC sweep is not part of this step.
+Labels: sensor/RC values are ILLUSTRATIVE (simulated sensor, not MPU-6050 settings); sens.g ASSUMED. Figures `report/figures/cp4_sensor_*.png`.
+S5.8: finish `demo_cp4` header (parts list) and a closing summary like demo_cp3's. A Sonnet subagent can draft part 2; the lead reviews,
+runs it in MATLAB and views every figure.
+**Verify:** `run_all_tests` (195/195) + `demo_cp4` in MATLAB batch; figures viewed. Log, trace, TODO, commit, push, rewrite §0.
 
-### 0.4 After S5.6
+### 0.4 After S5.8
 
-S5.7 sensor/filter study (`demo_cp4` part 2: time domain ẍ/â/vf for a step with ζa 0.02 vs 0.7 and two RC values; |·| and phase of
-Â/Ẍ, Vf/Va, Vf/Ẍ theory + sim points; lag in ms at 1.42 Hz and 4.2 Hz, attenuation at 50 Hz), S5.8 finish `demo_cp4`, then
-Phase 6 GUI (`app/OscarTwinApp.m`, plan §11; due to start Mon Nov 30, can start early). S4.9 / S2.7 [EXT] only if time allows.
+Phase 6 GUI (plan §11): `app/OscarTwinApp.m`, programmatic uifigure; calls models/ and analysis/ only. Due to start Mon Nov 30; we are
+~2–3 days ahead, so it can start Nov 26–27. Then Phase 7 validation (S7.x, `analysis/validation.m`, §9 parameter table) and Phase 8 report.
+S4.9 / S2.7 [EXT] only after all [REQ] work.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 

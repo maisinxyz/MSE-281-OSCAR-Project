@@ -103,3 +103,82 @@ legend(ax, 'Location', 'southeast');
 exportgraphics(fig, fullfile(figDir, 'cp2_caseC_vs_required_step.png'), 'Resolution', 150);
 close(fig);
 fprintf('      -> %s\n', fullfile(figDir, 'cp2_caseC_vs_required_step.png'));
+
+%% Part 2 (S3.4): DC motor module on its own (tau omega' + omega = K u, theta' = omega)
+pm = oscar_params('ta_engaged_required');               % every preset carries the same ASSUMED motor values
+tau = pm.mot.tau;
+K = pm.mot.K;
+labM = source_label('MODEL_ASSUMED');
+fprintf('\nS3.4  DC motor alone, states [omega; theta], input u (unit command)\n');
+fprintf('      tau = %g s              [%s]\n', tau, pm.src.mot_tau);
+fprintf('      K   = %g rad/s per unit  [%s]\n', K, pm.src.mot_K);
+
+% ---- step u = 0.2 at 0.1 s ----
+u0 = 0.2;
+inU = make_input('step_u', 'u0', u0, 't_s', 0.1);
+rM = oscar_simulate(pm, inU, [0 1], struct('subsystem', 'motor'));
+late = rM.t >= 0.8;
+slope = (rM.theta(end) - rM.theta(find(late, 1))) / (rM.t(end) - rM.t(find(late, 1)));
+fprintf('      %s: omega(end) = %.4f rad/s (K u0 = %g), theta slope over the last 0.2 s = %.4f rad/s\n', ...
+    inU.desc, rM.w(end), K*u0, slope);
+fprintf('      Not a position servo: the pole at s = 0 makes theta ramp under a sustained command.\n');
+
+fig = figure('Visible', 'off', 'Position', [100 100 760 680]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 3, 1, 'TileSpacing', 'compact');
+title(tl, {'DC motor alone: input u \rightarrow outputs \omega, \theta   (\tau \omega'' + \omega = K u,  \theta'' = \omega)', ...
+    sprintf('Source: %s (ode45): \\tau = %g s, K = %g rad/s per unit command, both ASSUMED (unknown for OSCAR)', ...
+    labM, tau, K)}, 'FontSize', 10);
+ax = nexttile(tl); grid(ax, 'on'); hold(ax, 'on');
+plot(ax, rM.t, rM.input, 'LineWidth', 1.4, 'Color', [0.85 0.33 0.10]);
+ylim(ax, [-0.1 1.1]*u0); ylabel(ax, 'input u (-)');
+title(ax, sprintf('INPUT: command step u = %g at %g s', u0, inU.t_s));
+ax2 = nexttile(tl); grid(ax2, 'on'); hold(ax2, 'on');
+plot(ax2, rM.t, rM.w, 'LineWidth', 1.4, 'Color', [0 0.45 0.74]);
+yline(ax2, K*u0, 'k--', sprintf('K u_0 = %g rad/s', K*u0), 'LabelHorizontalAlignment', 'left');
+xline(ax2, inU.t_s + tau, 'k:', sprintf('t_s + \\tau (63 %%)'), 'LabelVerticalAlignment', 'bottom');
+ylabel(ax2, '\omega (rad/s)'); title(ax2, 'OUTPUT 1: shaft speed \omega(t), first order, settles at K u_0');
+ax3 = nexttile(tl); grid(ax3, 'on'); hold(ax3, 'on');
+plot(ax3, rM.t, rM.theta, 'LineWidth', 1.4, 'Color', [0.47 0.67 0.19]);
+ylabel(ax3, '\theta (rad)'); xlabel(ax3, 't (s)');
+title(ax3, sprintf('OUTPUT 2: shaft angle \\theta(t) keeps ramping (slope %.2f rad/s): NOT a position servo', slope));
+linkaxes([ax ax2 ax3], 'x');
+exportgraphics(fig, fullfile(figDir, 'cp2_motor_step.png'), 'Resolution', 150);
+close(fig);
+
+% ---- FRFs: Omega/U and Theta/U, theory lines + ode45 sine-run markers ----
+wLine = logspace(-1, 3, 400)';
+fSim = [0.2 0.5 1 1/(2*pi*tau) 10 30];                   % Hz; 1/(2 pi tau) = the corner
+io = {'Omega/U', 'Theta/U'};
+fig = figure('Visible', 'off', 'Position', [100 100 900 620]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact');
+title(tl, {'DC motor FRFs: \Omega/U (speed) and \Theta/U (angle). Different outputs and units: never compare their gains', ...
+    sprintf('Lines: %s, frf\\_theory.  Markers: %s, frf\\_by\\_simulation.  \\tau, K ASSUMED', ...
+    labM, [source_label('MODEL') ' (ode45 sine runs)'])}, 'FontSize', 10);
+for i = 1:2
+    T = frf_theory(pm, wLine, io{i});
+    S = frf_by_simulation(pm, io{i}, fSim);
+    Tc = frf_theory(pm, 1/tau, io{i});
+    axm = nexttile(tl, i); hold(axm, 'on'); grid(axm, 'on');
+    loglog(axm, T.w, T.mag, 'LineWidth', 1.4, 'DisplayName', 'theory');
+    loglog(axm, S.w, S.mag, 'o', 'MarkerSize', 7, 'LineWidth', 1.2, 'DisplayName', 'ode45 sine runs');
+    set(axm, 'XScale', 'log', 'YScale', 'log');
+    xline(axm, 1/tau, 'k:', sprintf('1/\\tau = %g rad/s', 1/tau), 'HandleVisibility', 'off');
+    ylabel(axm, sprintf('|%s|  (%s)', io{i}, T.units));
+    title(axm, sprintf('%s  (%s \\rightarrow %s)', io{i}, strtrim(strtok(T.input_name, '(')), strtrim(strtok(T.output_name, '('))));
+    legend(axm, 'Location', 'southwest');
+    axp = nexttile(tl, i + 2); hold(axp, 'on'); grid(axp, 'on');
+    semilogx(axp, T.w, T.phase_deg, 'LineWidth', 1.4);
+    semilogx(axp, S.w, S.phase_deg, 'o', 'MarkerSize', 7, 'LineWidth', 1.2);
+    set(axp, 'XScale', 'log');
+    xline(axp, 1/tau, 'k:', 'HandleVisibility', 'off');
+    ylabel(axp, 'phase (deg)'); xlabel(axp, '\omega (rad/s)');
+    yticks(axp, -180:45:0); ylim(axp, [-185 5]);
+    fprintf('      %-7s theory at 1/tau: |H| = %.4f %s, phase %.2f deg; sim vs theory max gain err %.1e (rel), max phase err %.3f deg\n', ...
+        io{i}, Tc.mag, T.units, Tc.phase_deg, max(abs(S.mag ./ frf_theory(pm, S.w, io{i}).mag - 1)), ...
+        max(abs(S.phase_deg - frf_theory(pm, S.w, io{i}).phase_deg)));
+end
+exportgraphics(fig, fullfile(figDir, 'cp2_motor_frf.png'), 'Resolution', 150);
+close(fig);
+fprintf('      -> %s, %s\n', fullfile(figDir, 'cp2_motor_step.png'), fullfile(figDir, 'cp2_motor_frf.png'));

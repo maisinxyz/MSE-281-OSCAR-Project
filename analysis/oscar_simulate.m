@@ -243,12 +243,13 @@ switch in.signal
         if isfinite(in.f) && in.f > 0              % sine: friction-free |H(jw)| * amplitude
             w = 2*pi*in.f;
             if strcmp(in.signal, 'F')
-                H = 1 / (p.k0 - p.m*w^2 + 1i*p.c0*w);
+                io = 'X/F';
+            elseif p.caseC
+                io = 'X/Ym_caseC';
             else
-                cm = p.caseC * p.cm;
-                H = (p.kc + 1i*cm*w) / (kEff - p.m*w^2 + 1i*(p.c0 + cm)*w);
+                io = 'X/Ym';
             end
-            X = abs(H) * abs(in.amp);
+            X = frf_theory(p, w, io).mag * abs(in.amp);
         else                                       % step (or array): static deflection
             w = wn;
             if strcmp(in.signal, 'F')

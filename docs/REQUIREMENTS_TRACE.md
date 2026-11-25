@@ -7,7 +7,7 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | Requirement | Plan step(s) | Status |
 |---|---|---|
 | FBDs + assumptions, both configurations | paper (PAPER_WORK 1.1–1.2, 2.1–2.3) | todo |
-| First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | in progress (free S2.1, engaged S3.1 done) |
+| First-order state equations | §4.3, S2.1, S3.1, S3.4, S5.5 | in progress (free S2.1, engaged S3.1, motor S3.4 done; MATLAB run pending for S3.x) |
 | Engaged step and sine demos (prescribed yₘ) | S3.3 | written (demo_cp2 part 1; figures need a MATLAB run) |
 | Own ode45 integration, discontinuity splitting | S1.3 | done (2026-11-23, test_simulate) |
 | Underdamped / critical / overdamped | S2.2 | done (test_free_msd, cp1_damping_cases.png) |
@@ -36,7 +36,7 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | Several frequencies, constant on ideal model, low-frequency sensitivity | S4.6 | todo |
 | Order hypothesis with limits (Case C zero) | S4.7 | todo |
 | Experimental comparison X/Yₘ + X/F, X/U "not available" | S4.8 | todo |
-| Independent FRF verification | S4.2 | todo |
+| Independent FRF verification | S4.2 | in progress (`frf_by_simulation` written S3.4; motor rows pass; full `test_frf` in S4.2) |
 | [EXT] LS identification | S4.9 | todo |
 
 **Friction, accelerometer and RC filter (15)**

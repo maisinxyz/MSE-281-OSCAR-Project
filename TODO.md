@@ -33,13 +33,13 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [ ] `models/engaged_rhs.m`: m ẍ + c0 ẋ + (k0+kc) x = kc yₘ(t), with yₘ given as a function handle (step / sine / array)
 - [ ] `tests/demo_cp2.m` part 1 (S3.3): engaged yₘ step 10 mm + yₘ sine 10 mm at 2 Hz, OSCAR 7 with assumed kc (written; run in MATLAB to produce `cp2_engaged_*.png`)
 - [x] Optional flag: Case C cable damping `cm` (labelled extension), including how the ẋ(0+) = cm Y0/m step jump is handled (S3.2: `test_caseC`; MATLAB run pending)
-- [ ] `models/motor_rhs.m`: τ ω̇ + ω = K u, θ̇ = ω. Time response and FRF on their own. Note that it is not a position servo
+- [x] `models/motor_rhs.m`: τ ω̇ + ω = K u, θ̇ = ω. Time response and FRF on their own. Note that it is not a position servo (S3.4; MATLAB run pending)
 - [ ] Idealized motor→cart demo. State whether yₘ is prescribed or includes cable-load feedback. No PWM→cart claim
 - [ ] `analysis/load_lab2_sim.m`: read TA CSVs and keep `data_source` and units
 - [ ] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable"
 - [ ] Apply to TA Part A trial 1 (expect ζ ≈ 0.2236, ωn ≈ 8.94) and trial 2 (overdamped → PO not applicable)
 - [ ] Δk, Δc between Lab 1 and Lab 2: **not reliably identifiable** with current data (different system), so explain why
-- [ ] `tests/test_engaged.m` (written S3.1, Octave-checked; run in MATLAB), `tests/test_motor.m`
+- [ ] `tests/test_engaged.m` (written S3.1, Octave-checked; run in MATLAB), `tests/test_motor.m` (written S3.4, Octave-checked; run in MATLAB)
 
 ## Checkpoint 3: FRF, order and identification
 

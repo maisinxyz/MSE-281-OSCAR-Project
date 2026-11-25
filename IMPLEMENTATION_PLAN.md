@@ -29,7 +29,7 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
 **Last updated:** Wed Nov 25 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
-`S3.4: motor module test, frf_theory/frf_from_timeseries/frf_by_simulation (early), demo_cp2 part 2`. Commit and push every
+`S3.5: motor_to_ym + motor→cart demo (demo_cp2 part 3)`. Commit and push every
 step to this branch unless Vince names another; never open a PR unless asked.
 
 ### 0.1 Status by step
@@ -43,18 +43,19 @@ step to this branch unless Vince names another; never open a PR unless asked.
 | S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figures eye-checked Nov 25 | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
 | S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figures eye-checked Nov 25 | `tests/demo_cp2.m` part 1 |
 | S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
-| **S3.5 motor → cart idealized demo** | **NEXT** (see 0.3) | — |
-| S3.6 → S8 | todo | plan §8 onward |
+| S3.5 motor → cart idealized demo | **written + Octave-checked; needs a MATLAB run + eye check** | `tests/test_motor_to_ym.m` (6 tests), `analysis/motor_to_ym.m`, `demo_cp2` part 3 → `cp2_motor_to_cart.png` |
+| **S3.6 `step_metrics`** | **NEXT** (see 0.3) | — |
+| S3.7 → S8 | todo | plan §8 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** Eye check done Nov 25: physics correct in all five; layout fixes made and the re-rendered figures committed from the Mac (`603d696`) and re-checked. **Nothing pending for S3.1–S3.4.** Small leftover for S3.5: move the engaged-step `yline` label ("x at t = 2.5 s") to the right (`'LabelHorizontalAlignment','right'`), it overlaps the ringing. Commands for future steps:
+**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.4 fully closed Nov 25 (MATLAB 91/91, figures committed `603d696`). **Pending: S3.5** — `git pull`, then run the commands below and check `cp2_motor_to_cart.png` (and that the engaged-step `x at t = 2.5 s` label now sits at the right). Commands for future steps:
 
 ```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect all to pass, incl. test_engaged (8), test_caseC (5), test_motor (7)
-demo_cp2                                               % makes cp2_engaged_step/_sine, cp2_caseC_vs_required_step, cp2_motor_step, cp2_motor_frf .png
+cd '<project folder>'; startup_oscar; run_all_tests    % expect 97/97, incl. test_motor_to_ym (6)
+demo_cp2                                               % makes the 5 earlier cp2 PNGs + cp2_motor_to_cart.png
 ```
 
 Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.
@@ -64,49 +65,43 @@ Motor (exact, ASSUMED τ 0.05 s, K 50): ω(end) = 10.0000 rad/s, θ slope 10.000
 sim vs theory gain error ≈ 2e-6, phase error < 0.001°. Motor step figure: u steps 0 → 0.2 at 0.1 s; ω rises to 10 rad/s (63 % at the dotted t_s + τ line);
 θ is flat then a straight ramp. FRF figure: markers sit on the lines; Ω/U flat at 50 then −20 dB/dec past 20 rad/s, phase 0 → −90°;
 Θ/U a straight −20 dB/dec line steepening to −40, phase −90° → −180°.
+S3.5 (exact, TA cart + ASSUMED motor): (a) x(end) = 4.999 mm (5.000 expected; 20 s leaves 3e-4 of the ringing); (b) u0 = 0.1789 → crank 1.4235 Hz = fn;
+cart amplitude last 2 cycles 55.88 mm vs steady state 55.90 mm. Figure 2×2: left (a) step and ringing to 5 mm; right (b) constant ±10 mm crank,
+cart amplitude growing over ~10 s to the dashed ±55.9 mm lines; three-line title incl. the banner "Actuator displacement is prescribed; …".
 **If Vince reports a failure or a wrong figure, fix that first, before the next step.** If he says they passed, update the
 AI_LOG "Still to do" notes to "MATLAB run passed <date>" and mark the steps done in 0.1.
 
-### 0.3 NEXT STEP: S3.5 — Motor → cart idealized demo (`motor_to_ym`) [REQ]
+### 0.3 NEXT STEP: S3.6 — `step_metrics` [REQ]
 
-Plan text is in §8 (S3.5). What exists: the motor (`oscar_simulate(..., struct('subsystem','motor'))` → `res.w`, `res.theta`),
-`make_input('array', 't', t, 'y', y, 'signal', 'ym')` (linear `griddedInterpolant`; `dfun` from `gradient`), and the engaged cart.
-`make_input('motor_crank')` currently errors with `make_input:needsMotorToYm` on purpose. Crank radius `p.mot.A = 10 mm` (ASSUMED, as the TA simulator).
+Plan text is in §8 (S3.6) and the rules in PHYSICS_NOTES §4 / Lab 2 manual §6.1. Signature (§4.2): `sm = step_metrics(t, x, t_step, opts)`.
 
-Build, test first:
+1. **`tests/test_step_metrics.m`** first (closed forms inside the test, labelled CROSS-CHECK):
+   - Simulated underdamped step (e.g. `ta_partA_c4`: m 1, k 80, c 4 → ζ 0.2236, ωn 8.944; `step_F` 4 N at 1 s, tspan [0 11]):
+     PO = 100·exp(−ζπ/√(1−ζ²)) = 48.64 %, tp − t_s = π/ωd, Td from successive peaks = 2π/ωd, ζ1 and ωn1 back within 1e-3;
+     x_final = F0/k; rise (10–90 %) and settling (±2 %) vs values computed in the test from the closed-form trace on a fine grid.
+   - Overdamped (`ta_partA_c20`, ζ 1.118): `applicable.PO == false`, reason contains "no overshoot" and
+     "A monotonic response does not prove overdamping"; ζ1/ωn1/Td are NaN; rise and settling still computed.
+   - One peak only (heavily damped but underdamped, e.g. ζ 0.8): PO computed, Td NaN with reason "only one peak".
+   - Noise threshold: an overshoot below 0.5 % of the step is treated as none.
+   - Step direction: a negative step gives the same PO (use |·|).
+   - x_initial = mean of x before t_step (or x(1) if none).
+2. **`analysis/step_metrics.m`**: §4.5 header. Outputs: x_initial, x_final (mean of the last 5 % of the record; flag `settled_at_end` false if
+   the last 5 % still varies by > 2 % of the step), step size, peak, PO [%], tp [s after t_step], Td (mean spacing of successive peaks of
+   x − x_final), ζ1 = −ln(PO/100)/√(π²+ln²(PO/100)), ωd1 = 2π/Td, ωn1 = ωd1/√(1−ζ1²), rise_10_90 [s], settling_2pct [s], `applicable`
+   (struct: PO, Td, zeta), `reason` (cell of strings), `definitions` (text for the report: "rise = first 10 % → first 90 % crossing",
+   "settling = last time |x − x_final| > 2 % of |step|"). Use `find_peaks_simple` for peaks. No toolbox.
+3. **`demo_cp2` part 4 (S3.6)**: print the metrics table for the two simulated Part A cases (`MODEL`); the TA files themselves are S3.7.
+**Verify:** test passes; the plan's TA values (trial 1: PO 48.639 %, ζ 0.2236 ± 0.002, Td 0.721 s, ωn 8.94 ± 0.02, rise 0.137 s,
+settling 1.891 s; trial 2: PO not applicable, rise 0.442 s, settling 0.795 s) are reproduced on the **simulated** traces within rounding
+(the TA-file check happens in S3.7, needs MATLAB for `readtable`). Then log, commit `S3.6: step_metrics + test, demo_cp2 part 4`.
 
-1. **`tests/test_motor_to_ym.m`**:
-   - `[in_ym, mres] = motor_to_ym(p, u_in, tspan)` with `u_in = make_input('step_u','u0',u0,'t_s',0)`: `in_ym.signal == 'ym'`,
-     `in_ym.fun(t)` equals `p.mot.A*sin(mres.theta)` on the motor grid (1e-12) and its closed form
-     A·sin(K u0 (t − τ(1 − e^(−t/τ)))) to 1e-6·A; `in_ym.desc` mentions "crank" and "prescribed".
-   - Steady crank frequency: after 10τ, zero crossings of yₘ are spaced π/(K u0) s (f = K u0/2π) within 1e-3 relative.
-   - Rejects a non-`u` input (`motor_to_ym:badInput`).
-   - `make_input('motor_crank', ...)` is either wired (returns the same as `motor_to_ym`, needs p, so likely keep it erroring and point
-     to `motor_to_ym`; record the choice in DESIGN_LOG) — decide and test.
-   - Cart driven by the crank (TA engaged cart, u0 chosen so K u0/2π = fn = 1.4235 Hz, i.e. u0 = 2π·1.4235/K ≈ 0.1789): amplitude
-     grows over the first seconds (resonance), and late amplitude ≈ |X/Ym(jωn)|·A = (kc/c0ωn)·A ≈ 55.9 mm within ~5 %
-     (the start-up chirp makes it approximate; compute the expected value with `frf_theory`, don't hard-code it).
-2. **`analysis/motor_to_ym.m`** — header per §4.5. Simulates the motor on [tspan] with `oscar_simulate(p, u_in, tspan, struct('subsystem','motor','dt', dt))`
-   (dt default 1e-3, finer is fine), forms yₘ = A sin θ on that grid, and returns `make_input('array', ..., 'signal','ym')` with `desc`
-   "ym from motor crank A sin(theta), prescribed (no cable-load feedback)". Also set `in_ym.f = NaN` (it is not a pure sine) and
-   keep `mres`. dym: prefer the exact A cos θ · ω (both on the grid) over `gradient` — build the array input then overwrite
-   `in_ym.dfun`/`in_ym.dym` with a `griddedInterpolant` of A·cos(θ)·ω. Note: ode45 sees a linear interpolant of yₘ, so pass
-   `opts.MaxStep` ≤ the grid step when simulating the cart, or accept ~dt² error (state which in the header).
-3. **`tests/demo_cp2.m` part 3 (S3.5)**: two cases side by side (1×2 tiles, each with yₘ on top and x below, or 2×2):
-   (a) prescribed yₘ step 10 mm → cart settles at kc/(k0+kc)·Y0 (reuse part 1 style); (b) motor command step u0 ≈ 0.1789 at 0 →
-   θ ramps → yₘ = A sin θ → cart resonance build-up on the **TA engaged cart** (`ta_engaged_required`, fn 1.42 Hz; OSCAR 7's fn ≈ 6 Hz would
-   need u0 ≈ 0.75, fine too but say which). Banner text exactly: "Actuator displacement is prescribed; no cable-load feedback on
-   the motor. No quantitative PWM→cart prediction is claimed." Figure `report/figures/cp2_motor_to_cart.png`.
-**Verify:** test passes; earlier tests still pass; figure inspected (case (b): yₘ amplitude constant 10 mm, frequency rising to 1.42 Hz
-during the first ~0.25 s, cart amplitude building toward ≈ 56 mm). Then log (0.5), commit `S3.5: motor_to_ym + motor→cart demo (demo_cp2 part 3)`.
+### 0.4 After S3.6 (order of the remaining Phase 3 steps)
 
-### 0.4 After S3.5 (order of the remaining Phase 3 steps)
-
-S3.6 `step_metrics` (TA trial 1/2 expected values are in the plan) → S3.7 Lab 2 Part A import and
-comparison (needs `readtable` → MATLAB; Octave can't load the data) → S3.8 Δk/Δc "not reliably identifiable" text/table row →
-S3.9 friction in the engaged step/sine (needs S5.1 `friction_force` stick/slip loop; build S5.1 first, the plan allows it) →
-S3.10 finish `demo_cp2`. Then Phase 4 (CP3, 25 marks): S4.1 (`frf_theory`) and S4.3 (`frf_from_timeseries`) exist already;
-S4.2 needs `test_frf.m` covering X/Ym, X/F, Ahat/Xdd, Vf/Va sim-vs-theory (`frf_by_simulation` supports them) and S4.3's TA-file check.
+S3.7 Lab 2 Part A import and comparison (`load_lab2_sim` on `data/lab2/partA_step/partA_step_trial{1_c4,2_c20}.csv`, fields
+`t_s`, `x_m`, `F_N`, `params.step_onset_s`; needs `readtable` → MATLAB, so in a cloud session write it Octave-blind and say so) →
+S3.8 Δk/Δc "not reliably identifiable" text/table row → S3.9 friction in the engaged step/sine (needs S5.1 `friction_force` stick/slip loop;
+build S5.1 first, the plan allows it) → S3.10 finish `demo_cp2`. Then Phase 4 (CP3, 25 marks): S4.1 (`frf_theory`) and S4.3
+(`frf_from_timeseries`) exist already; S4.2 needs `test_frf.m` covering X/Ym, X/F, Ahat/Xdd, Vf/Va sim-vs-theory and S4.3's TA-file check.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 
@@ -128,7 +123,8 @@ Cloud containers have no MATLAB. What worked on Nov 24:
 - Throwaway shims **in the session scratchpad, never committed** (they are not project code): (a) `ode45.m` that wraps a renamed
   copy of Octave's `ode45` (`oct_ode45.m`, copy `/usr/share/octave/8.4.0/m/ode/private/` next to it) and returns a MATLAB-style
   `sol` with `stats.nsteps`; (b) `deval.m` that re-integrates to the requested times; (c) a tiny runner that executes each
-  `test*` local function with a test-case object implementing `verifyEqual/LessThan/True/Error/...`; (d) no-op stand-ins for
+  `test*` local function with a test-case object implementing `verifyEqual/LessThan/True/Error/...`; (d) `griddedInterpolant` (precompute `spline()`/`ppval` for 'spline' — calling `interp1(...,'spline')` per RHS call
+  refits the whole spline and makes a 20 s cart run take > 20 min), no-op stand-ins for
   `theme`, `tiledlayout`, `nexttile`, `subtitle`, `yline`, `exportgraphics` to run demo logic; (e) a stub `identify_oscar7` (or an `oscar_params` wrapper) with
   hand-typed OSCAR 7 values (m 1.3733 kg, k0 970.2 N/m, c0 = 2·0.173·√(m·k0) ≈ 12.63 N·s/m, kc = k0) because Octave has no
   `readtable`, so `identify_oscar7`/Lab 1/Lab 2 loaders cannot run there.

@@ -28,8 +28,8 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Tue Nov 24 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
-`S3.3: demo_cp2 part 1 (engaged ym step and sine, OSCAR 7 with assumed kc)`. Commit and push every step to this branch
+**Last updated:** Wed Nov 25 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
+`S3.2 [EXT]: test_caseC + demo_cp2 part 1b (Case C vs required step)`. Commit and push every step to this branch
 unless Vince names another; never open a PR unless asked.
 
 ### 0.1 Status by step
@@ -40,7 +40,7 @@ unless Vince names another; never open a PR unless asked.
 | Phase 2 / CP1 (S2.1–S2.9 [REQ]) | **done**, MATLAB-verified (Nov 23) | `tests/demo_cp1.m`, `report/figures/cp1_*.png`, `report/tables/*.csv` |
 | S2.7 [EXT] mixed-damping split (`fit_mixed_damping`, `_dry` preset) | **deferred** (REQ-first rule) | DESIGN_LOG S2.7 ruling |
 | S3.1 engaged model test | **written + Octave-checked; needs a MATLAB run** | `tests/test_engaged.m` (8 tests) |
-| S3.2 [EXT] Case C closed-form test | **deferred** (REQ-first rule). Note: Case C code itself already exists in `cart_accel` / `oscar_simulate` (velocity jump) and `test_simulate` checks the jump | — |
+| S3.2 [EXT] Case C closed-form test | **written + Octave-checked; needs a MATLAB run** (done at Vince's request Nov 25, overriding the REQ-first rule for this step) | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
 | S3.3 engaged step + sine demos | **written + Octave-checked; needs a MATLAB run** to make `cp2_engaged_step.png`, `cp2_engaged_sine.png` | `tests/demo_cp2.m` part 1 |
 | **S3.4 motor module** | **NEXT** (see 0.3) | — |
 | S3.5 → S8 | todo | plan §8 onward |
@@ -52,12 +52,13 @@ Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time or slightl
 The cloud sessions have **no MATLAB**, so S3.1 and S3.3 were checked under Octave only (see 0.6). On the Mac, run:
 
 ```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect everything to pass, including test_engaged (8 tests)
-demo_cp2                                               % makes report/figures/cp2_engaged_step.png and cp2_engaged_sine.png
+cd '<project folder>'; startup_oscar; run_all_tests    % expect everything to pass, including test_engaged (8 tests) and test_caseC (5 tests)
+demo_cp2                                               % makes report/figures/cp2_engaged_step.png, cp2_engaged_sine.png, cp2_caseC_vs_required_step.png
 ```
 
 Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.
 Step figure: overshoot to ≈ 8.4 mm, rings, settles at 5 mm by ≈ 1.5 s. Sine figure: short transient, then ±5.6 mm.
+Case C figure (TA settings, exact): Case C PO 72.81 % vs zero-free 70.23 % (dotted line just below the Case C first peak), ζ from PO 0.1005 vs true 0.1118; Case C decays visibly faster than the required model.
 **If Vince reports a failure or a wrong figure, fix that first, before the next step.** If he says they passed, update the
 AI_LOG "Still to do" notes for S3.1/S3.3 to "MATLAB run passed <date>" and mark S3.1/S3.3 done in 0.1.
 

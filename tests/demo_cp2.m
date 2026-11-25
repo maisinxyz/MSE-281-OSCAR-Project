@@ -2,6 +2,8 @@
 %   Part 1 (S3.3): OSCAR 7 engaged, required model m x'' + c0 x' + (k0+kc) x = kc ym(t),
 %                  with an ASSUMED kc (= k0, not identifiable for OSCAR 7), driven by a
 %                  prescribed ym step (10 mm) and a ym sine (10 mm, 2 Hz).
+%   Part 1b (S3.2, EXT): TA engaged cart, required model vs Lab 2 Case C (cable damping cm):
+%                  the numerator zero makes PO-based zeta biased low.
 %   Later parts (S3.4-S3.9) are added as those steps are built.
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
@@ -61,3 +63,43 @@ for r = runs
     fprintf('      %-4s %-28s  x(end) = %7.3f mm, max|x| over last 0.5 s = %6.3f mm, ode45 steps %d -> %s\n', ...
         r.name, r.in.desc, xmm(end), max(abs(xmm(late))), res.nsteps, out);
 end
+
+%% Part 1b (S3.2, EXT): TA engaged cart, required model vs Case C (cable damping)
+mm = @(v) unit_conv(v, 'm', 'mm');
+Y0 = 0.010;
+pR = oscar_params('ta_engaged_required');
+pC = oscar_params('ta_caseC');
+inC = make_input('step_ym', 'Y0', Y0, 't_s', 0.1);
+rR = oscar_simulate(pR, inC, [0 4]);
+rC = oscar_simulate(pC, inC, [0 4]);
+k1 = pC.k0 + pC.kc;
+z1 = (pC.c0 + pC.cm)/(2*sqrt(pC.m*k1));
+xssC = pC.kc/k1 * Y0;
+[~, xpC] = find_peaks_simple(rC.t, rC.x);
+PO_C = 100*(xpC(1) - xssC)/xssC;
+PO_zf = 100*exp(-z1*pi/sqrt(1 - z1^2));
+zPO = -log(PO_C/100)/sqrt(pi^2 + log(PO_C/100)^2);
+fprintf('\nS3.2  [EXT] TA engaged cart (%s settings), ym step %g mm\n', source_label('TA_SIM'), mm(Y0));
+fprintf('      Case C: k1 = %g N/m, c1 = %g N*s/m, zeta1 = %.4f, xd(0+) = cm*Y0/m = %.1f mm/s\n', ...
+    k1, pC.c0 + pC.cm, z1, mm(pC.cm*Y0/pC.m));
+fprintf('      Case C PO = %.2f %%; a zero-free 2nd-order system with the same zeta1 gives %.2f %%\n', PO_C, PO_zf);
+fprintf('      -> zeta from the Case C PO would be %.4f instead of %.4f: PO is not exact with cm (numerator zero)\n', ...
+    zPO, z1);
+
+fig = figure('Visible', 'off', 'Position', [100 100 760 460]);
+theme(fig, 'light');
+ax = axes(fig); hold(ax, 'on'); grid(ax, 'on');
+plot(ax, rR.t, mm(rR.x), 'LineWidth', 1.4, 'DisplayName', ...
+    sprintf('required model (c_m = 0): c_0 = %g, k_c = %g', pR.c0, pR.kc));
+plot(ax, rC.t, mm(rC.x), 'LineWidth', 1.4, 'DisplayName', ...
+    sprintf('Case C [EXT]: + c_m = %g N s/m  (PO %.1f %%)', pC.cm, PO_C));
+yline(ax, mm(xssC), 'k--', sprintf('x_{ss} = %.0f mm', mm(xssC)), 'HandleVisibility', 'off');
+yline(ax, mm(xssC)*(1 + PO_zf/100), ':', sprintf('zero-free peak, same \\zeta_1 (PO %.1f %%)', PO_zf), ...
+    'HandleVisibility', 'off');
+xlabel(ax, 't (s)'); ylabel(ax, 'cart displacement x (mm)');
+title(ax, {sprintf('Input y_m step %g mm at %g s (prescribed)  \\rightarrow  output cart x', mm(Y0), inC.t_s), ...
+    ['Source: ' source_label('MODEL') ' (ode45) with ' source_label('TA_SIM') ' parameters (m 1, k_0 40, k_c 40)']});
+legend(ax, 'Location', 'southeast');
+exportgraphics(fig, fullfile(figDir, 'cp2_caseC_vs_required_step.png'), 'Resolution', 150);
+close(fig);
+fprintf('      -> %s\n', fullfile(figDir, 'cp2_caseC_vs_required_step.png'));

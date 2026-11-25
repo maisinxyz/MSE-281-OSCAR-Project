@@ -32,7 +32,7 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 
 - [ ] `models/engaged_rhs.m`: m ẍ + c0 ẋ + (k0+kc) x = kc yₘ(t), with yₘ given as a function handle (step / sine / array)
 - [ ] `tests/demo_cp2.m` part 1 (S3.3): engaged yₘ step 10 mm + yₘ sine 10 mm at 2 Hz, OSCAR 7 with assumed kc (written; run in MATLAB to produce `cp2_engaged_*.png`)
-- [ ] Optional flag: Case C cable damping `cm` (labelled extension), including how the ẋ(0+) = cm Y0/m step jump is handled
+- [x] Optional flag: Case C cable damping `cm` (labelled extension), including how the ẋ(0+) = cm Y0/m step jump is handled (S3.2: `test_caseC`; MATLAB run pending)
 - [ ] `models/motor_rhs.m`: τ ω̇ + ω = K u, θ̇ = ω. Time response and FRF on their own. Note that it is not a position servo
 - [ ] Idealized motor→cart demo. State whether yₘ is prescribed or includes cable-load feedback. No PWM→cart claim
 - [ ] `analysis/load_lab2_sim.m`: read TA CSVs and keep `data_source` and units

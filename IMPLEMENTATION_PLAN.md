@@ -46,7 +46,8 @@ directly to `main`; do not create feature branches or PRs unless Vince asks. The
 | S3.5 motor → cart idealized demo | **done**, MATLAB-verified Nov 25 (97/97), figure eye-checked and committed (`84239ef`); re-render after the (b) title shortening pending | `tests/test_motor_to_ym.m`, `analysis/motor_to_ym.m`, `demo_cp2` part 3 |
 | S3.6 `step_metrics` | **done**, MATLAB-verified Nov 25 (103/103; demo table exact) | `tests/test_step_metrics.m` (6 tests), `analysis/step_metrics.m`, `demo_cp2` part 4 (printed table) |
 | S3.7 Lab 2 Part A import + comparison | **written + Octave-checked on the real files (readtable shim); needs a MATLAB run + eye check** | `tests/test_lab2_partA.m` (7 tests), `analysis/compare_model_data.m`, `demo_cp2` part 5 → `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `report/tables/cp2_partA_metrics.csv` |
-| **S3.8 Δk/Δc, S5.1 friction (for S3.9)** | **NEXT** (see 0.3) | — |
+| S3.8 Δk/Δc | **written + Octave-checked; needs a MATLAB run** (Haiku subagent, reviewed) | `analysis/delta_kc.m`, `tests/test_delta_kc.m` (5), `demo_cp2` part 6 → `report/tables/cp2_delta_k_c.csv` |
+| **S5.1 friction stick/slip (for S3.9)** | **in progress** (Sonnet subagent, Nov 25) | — |
 | S3.9 → S8 | todo | plan §8 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
@@ -56,7 +57,7 @@ Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 **Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.6 closed Nov 25 (MATLAB 103/103). **Vince's project folder is now `~/Projects/OSCAR Digital Twin`** (re-cloned Nov 25: the old `~/Documents/MATLAB/...` copy was in iCloud, which kept creating `… 2` / `… 3` duplicates inside `.git` and broke pull/push; never put the repo back in an iCloud-synced folder). Pending: commit the cp2 figures rendered in the new folder. Commands for future steps:
 
 ```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect 110/110 (S3.7 adds test_lab2_partA, 7)
+cd '<project folder>'; startup_oscar; run_all_tests    % expect 115/115 (S3.7 test_lab2_partA 7, S3.8 test_delta_kc 5)
 demo_cp2                                               % makes the 5 earlier cp2 PNGs + cp2_motor_to_cart.png
 ```
 

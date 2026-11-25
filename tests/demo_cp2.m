@@ -8,7 +8,8 @@
 %   Part 3 (S3.5): idealized motor -> crank -> prescribed ym -> cart (motor_to_ym).
 %   Part 4 (S3.6): step_metrics on simulated Lab 2 Part A steps, with applicability checks.
 %   Part 5 (S3.7): Lab 2 Part A step files (TA SIMULATION) imported, metrics, model overlay, c comparison.
-%   Later parts (S3.8-S3.9) are added as those steps are built.
+%   Part 6 (S3.8): Delta k, Delta c not reliably identifiable for OSCAR 7 (TA Case C settings quoted).
+%   Later parts (S3.9) are added as those steps are built.
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
 %   Run:  startup_oscar; demo_cp2
@@ -364,6 +365,20 @@ fprintf('      trial 2, compare trial simulations: c = %s N*s/m -> RMSE %s mm; b
 fprintf('      A single zeta is not identifiable from PO for a monotonic response; c = %g is selected by whole-curve RMSE, not by PO.\n', cs(jBest));
 fprintf('      -> %s, %s, %s\n', fullfile(figDir, 'cp2_lab2_partA.png'), ...
     fullfile(figDir, 'cp2_lab2_partA_trial2_c_compare.png'), fullfile(tabDir, 'cp2_partA_metrics.csv'));
+
+%% Part 6 (S3.8): Delta k, Delta c between Lab 1 and Lab 2 (not reliably identifiable for OSCAR 7)
+R6 = delta_kc();
+fprintf('\nS3.8  Delta k, Delta c for OSCAR 7: %s\n', R6.status);
+fprintf('      %s\n', R6.reason);
+fprintf('      TA Case C simulator settings [%s], quoted only, not identified results:\n', R6.ta_label);
+fprintf('      Delta k = %g N/m (kc = km), Delta c = %g N*s/m (cm)\n', R6.ta_setting_dk, R6.ta_setting_dc);
+rows6 = { ...
+    R6.quantity{1}, R6.value_oscar7(1), R6.status, R6.ta_setting_dk, R6.units{1}, R6.ta_label, R6.reason; ...
+    R6.quantity{2}, R6.value_oscar7(2), R6.status, R6.ta_setting_dc, R6.units{2}, R6.ta_label, R6.reason};
+Tk = cell2table(rows6, 'VariableNames', {'quantity', 'value_oscar7', 'status', ...
+    'ta_simulator_setting', 'units', 'ta_label', 'reason'});
+writetable(Tk, fullfile(tabDir, 'cp2_delta_k_c.csv'));
+fprintf('      -> %s\n', fullfile(tabDir, 'cp2_delta_k_c.csv'));
 
 % =========================================================================
 function headroom(ax, y)

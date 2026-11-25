@@ -43,7 +43,7 @@ step to this branch unless Vince names another; never open a PR unless asked.
 | S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figures eye-checked Nov 25 | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
 | S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figures eye-checked Nov 25 | `tests/demo_cp2.m` part 1 |
 | S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
-| S3.5 motor → cart idealized demo | **written + Octave-checked; needs a MATLAB run + eye check** | `tests/test_motor_to_ym.m` (6 tests), `analysis/motor_to_ym.m`, `demo_cp2` part 3 → `cp2_motor_to_cart.png` |
+| S3.5 motor → cart idealized demo | **written; figure eye-checked Nov 25 (Vince's MATLAB render, correct; (b) input title shortened after); `run_all_tests` result not yet reported** | `tests/test_motor_to_ym.m` (6 tests), `analysis/motor_to_ym.m`, `demo_cp2` part 3 → `cp2_motor_to_cart.png` |
 | **S3.6 `step_metrics`** | **NEXT** (see 0.3) | — |
 | S3.7 → S8 | todo | plan §8 onward |
 

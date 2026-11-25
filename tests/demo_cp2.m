@@ -237,7 +237,7 @@ title(ax2, '(a) OUTPUT: cart rings, then settles');
 ax3 = nexttile(tl, 2); grid(ax3, 'on'); hold(ax3, 'on');
 plot(ax3, rB.t, mm(rB.ym), 'LineWidth', 1.0, 'Color', [0.85 0.33 0.10]);
 headroom(ax3, mm(rB.ym)); ylabel(ax3, 'input y_m (mm)');
-title(ax3, sprintf('(b) INPUT: u = %.3f step \\rightarrow \\theta ramps \\rightarrow y_m = A sin\\theta at %.2f Hz', ...
+title(ax3, sprintf('(b) INPUT: u step %.3f \\rightarrow y_m = A sin\\theta at %.2f Hz', ...
     u0b, pT.mot.K*u0b/(2*pi)));
 ax4 = nexttile(tl, 4); grid(ax4, 'on'); hold(ax4, 'on');
 plot(ax4, rB.t, mm(rB.x), 'LineWidth', 1.0, 'Color', [0 0.45 0.74]);

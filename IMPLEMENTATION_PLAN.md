@@ -50,7 +50,7 @@ Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** Still open: the eye check of the five cp2 figures below, and committing them from the Mac (`report/figures/cp2_*.png`). Commands for future steps:
+**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** Eye check done Nov 25: physics correct in all five; layout fixes pushed (DESIGN_LOG). Still open: re-run `demo_cp2` after `git pull`, glance at the four re-laid-out figures, then commit `report/figures/cp2_*.png` from the Mac. Commands for future steps:
 
 ```matlab
 cd '<project folder>'; startup_oscar; run_all_tests    % expect all to pass, incl. test_engaged (8), test_caseC (5), test_motor (7)

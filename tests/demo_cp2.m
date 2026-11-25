@@ -42,7 +42,7 @@ for r = runs
     ax1 = nexttile(tl); grid(ax1, 'on'); hold(ax1, 'on');
     plot(ax1, res.t, ymm, 'Color', [0.85 0.33 0.10], 'LineWidth', 1.5, ...
         'DisplayName', 'input y_m(t), prescribed motor-side displacement');
-    ylabel(ax1, 'input y_m (mm)'); legend(ax1, 'Location', 'southeast');
+    ylabel(ax1, 'input y_m (mm)'); headroom(ax1, ymm); legend(ax1, 'Location', 'northeast');
 
     ax2 = nexttile(tl); grid(ax2, 'on'); hold(ax2, 'on');
     plot(ax2, res.t, xmm, 'Color', [0 0.45 0.74], 'LineWidth', 1.5, ...
@@ -51,7 +51,7 @@ for r = runs
         yline(ax2, xmm(end), 'k:', sprintf('x at t = %g s: %.3f mm', res.t(end), xmm(end)), ...
             'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off');
     end
-    xlabel(ax2, 't (s)'); ylabel(ax2, 'output x (mm)'); legend(ax2, 'Location', 'southeast');
+    xlabel(ax2, 't (s)'); ylabel(ax2, 'output x (mm)'); headroom(ax2, xmm); legend(ax2, 'Location', 'northeast');
     linkaxes([ax1 ax2], 'x');
 
     out = fullfile(figDir, sprintf('cp2_engaged_%s.png', r.name));
@@ -123,11 +123,11 @@ fprintf('      %s: omega(end) = %.4f rad/s (K u0 = %g), theta slope over the las
     inU.desc, rM.w(end), K*u0, slope);
 fprintf('      Not a position servo: the pole at s = 0 makes theta ramp under a sustained command.\n');
 
-fig = figure('Visible', 'off', 'Position', [100 100 760 680]);
+fig = figure('Visible', 'off', 'Position', [100 100 860 680]);
 theme(fig, 'light');
 tl = tiledlayout(fig, 3, 1, 'TileSpacing', 'compact');
 title(tl, {'DC motor alone: input u \rightarrow outputs \omega, \theta   (\tau \omega'' + \omega = K u,  \theta'' = \omega)', ...
-    sprintf('Source: %s (ode45): \\tau = %g s, K = %g rad/s per unit command, both ASSUMED (unknown for OSCAR)', ...
+    sprintf('Source: %s, ode45.  \\tau = %g s, K = %g rad/s per unit command: ASSUMED (OSCAR motor unknown)', ...
     labM, tau, K)}, 'FontSize', 10);
 ax = nexttile(tl); grid(ax, 'on'); hold(ax, 'on');
 plot(ax, rM.t, rM.input, 'LineWidth', 1.4, 'Color', [0.85 0.33 0.10]);
@@ -135,7 +135,9 @@ ylim(ax, [-0.1 1.1]*u0); ylabel(ax, 'input u (-)');
 title(ax, sprintf('INPUT: command step u = %g at %g s', u0, inU.t_s));
 ax2 = nexttile(tl); grid(ax2, 'on'); hold(ax2, 'on');
 plot(ax2, rM.t, rM.w, 'LineWidth', 1.4, 'Color', [0 0.45 0.74]);
-yline(ax2, K*u0, 'k--', sprintf('K u_0 = %g rad/s', K*u0), 'LabelHorizontalAlignment', 'left');
+yline(ax2, K*u0, 'k--', sprintf('K u_0 = %g rad/s', K*u0), 'LabelHorizontalAlignment', 'right', ...
+    'LabelVerticalAlignment', 'bottom');
+ylim(ax2, [-0.05 1.15]*K*u0);
 xline(ax2, inU.t_s + tau, 'k:', sprintf('t_s + \\tau (63 %%)'), 'LabelVerticalAlignment', 'bottom');
 ylabel(ax2, '\omega (rad/s)'); title(ax2, 'OUTPUT 1: shaft speed \omega(t), first order, settles at K u_0');
 ax3 = nexttile(tl); grid(ax3, 'on'); hold(ax3, 'on');
@@ -164,7 +166,8 @@ for i = 1:2
     loglog(axm, T.w, T.mag, 'LineWidth', 1.4, 'DisplayName', 'theory');
     loglog(axm, S.w, S.mag, 'o', 'MarkerSize', 7, 'LineWidth', 1.2, 'DisplayName', 'ode45 sine runs');
     set(axm, 'XScale', 'log', 'YScale', 'log');
-    xline(axm, 1/tau, 'k:', sprintf('1/\\tau = %g rad/s', 1/tau), 'HandleVisibility', 'off');
+    xline(axm, 1/tau, 'k:', sprintf('1/\\tau = %g rad/s', 1/tau), 'HandleVisibility', 'off', ...
+        'LabelVerticalAlignment', 'bottom', 'LabelHorizontalAlignment', 'right');
     ylabel(axm, sprintf('|%s|  (%s)', io{i}, T.units));
     title(axm, sprintf('%s  (%s \\rightarrow %s)', io{i}, strtrim(strtok(T.input_name, '(')), strtrim(strtok(T.output_name, '('))));
     legend(axm, 'Location', 'southwest');
@@ -182,3 +185,12 @@ end
 exportgraphics(fig, fullfile(figDir, 'cp2_motor_frf.png'), 'Resolution', 150);
 close(fig);
 fprintf('      -> %s, %s\n', fullfile(figDir, 'cp2_motor_step.png'), fullfile(figDir, 'cp2_motor_frf.png'));
+
+% =========================================================================
+function headroom(ax, y)
+% Y-limits with a 45 % margin above the data, so a 'northeast' legend never covers
+% the curve and a step's top level does not sit on the axes edge. Plotting only.
+lo = min(y); hi = max(y);
+d = max(hi - lo, eps);
+ylim(ax, [lo - 0.08*d, hi + 0.45*d]);
+end

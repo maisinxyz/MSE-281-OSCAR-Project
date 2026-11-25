@@ -8,6 +8,9 @@ function root = startup_oscar()
 root = fileparts(mfilename('fullpath'));
 folders = {'models', 'analysis', 'app', 'tests'};
 for i = 1:numel(folders)
-    addpath(fullfile(root, folders{i}));
+    f = fullfile(root, folders{i});
+    if isfolder(f)                 % app/ does not exist until Phase 6 (git keeps no empty folders)
+        addpath(f);
+    end
 end
 end

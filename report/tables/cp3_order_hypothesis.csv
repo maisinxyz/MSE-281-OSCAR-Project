@@ -1,0 +1,10 @@
+io,source,slope_hf_dB_dec,phase_start_deg,phase_min_deg,phase_end_deg,n_poles,n_zeros,hypothesis
+X/F,MODEL,-40.0583265505996,-0.256258432922181,-179.743741567078,-179.743741567078,2,0,"two poles and no zeros: two-pole model plausible; the fitted hf slope -40.1 dB/dec matches -20 (np - nz) = -40 dB/dec."
+X/Ym,MODEL,-40.0646129827363,-0.0512520146589348,-179.948747985341,-179.948747985341,2,0,"two poles and no zeros: two-pole model plausible; the fitted hf slope -40.1 dB/dec matches -20 (np - nz) = -40 dB/dec."
+X/Ym_caseC,MODEL,-20.0367621508182,0.0948208986379314,-144.114784106977,-90.5385609865815,2,1,"two poles and one zero; don't infer order from phase alone: the phase dips to -144.1 deg (at 2.448 Hz) and recovers to -90.5 deg, which a numerator zero does; the fitted hf slope -20.0 dB/dec matches -20 (np - nz) = -20 dB/dec."
+Omega/U,MODEL,-19.9677778913306,-0.572938697683486,-89.4270613023165,-89.4270613023165,1,0,"one pole and no zeros: one-pole model; the fitted hf slope -20.0 dB/dec matches -20 (np - nz) = -20 dB/dec."
+Theta/U,MODEL,-39.9677778913306,-90.5729386976835,-179.427061302317,-179.427061302317,2,0,"two poles and no zeros: two-pole model plausible; the fitted hf slope -40.0 dB/dec matches -20 (np - nz) = -40 dB/dec."
+Ahat/Xdd,MODEL,-40.0648226711166,-0.0229206026429429,-179.977079397357,-179.977079397357,2,0,"two poles and no zeros: two-pole model plausible; the fitted hf slope -40.1 dB/dec matches -20 (np - nz) = -40 dB/dec."
+Vf/Va,MODEL,-19.9677778913306,-0.572938697683486,-89.4270613023165,-89.4270613023165,1,0,"one pole and no zeros: one-pole model; the fitted hf slope -20.0 dB/dec matches -20 (np - nz) = -20 dB/dec."
+X/Ym (TA data),TA SIMULATION (not hardware),NaN,-6.56424766810457,-142.713945477444,-128.265735867305,NaN,NaN,"not reliably identifiable: the X/Ym (TA data) data do not give a high-frequency slope (the points span only 0.778 decades, less than one)."
+X/F (TA data),TA SIMULATION (not hardware),NaN,-31.81,-173.59,-173.59,NaN,NaN,"not reliably identifiable: the X/F (TA data) data do not give a high-frequency slope (the points span only 0.778 decades, less than one)."

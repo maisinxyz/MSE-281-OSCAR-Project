@@ -28,101 +28,71 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Wed Nov 25 2026, end of day (last cloud session). **From Nov 26 Vince works with Claude Code locally in the
-terminal on his Mac** (`~/Projects/OSCAR Digital Twin`, MATLAB R2026b installed): see **0.7** for how to work there.
-**Branch: `main`.** Commit and push every step directly to `main`; no feature branches or PRs unless Vince asks.
-(The old `claude/next-step-xl720y` branch is merged and kept on GitHub for history only.)
-
-**First thing in a new session:** `git pull`, then do **0.2** (one MATLAB run to verify S4.7). Only then start **0.3 NEXT STEP**.
+**Last updated:** Wed Nov 25 2026 (local session on Vince's Mac). **Branch: `main`.** Work on `main`: commit and push every step
+directly to `main`; no feature branches or PRs unless Vince asks.
+**Start of every session:** `git pull`, then read this §0 and **0.7** (how to work on the Mac). **MATLAB runs locally now:** `/Applications/MATLAB_R2026b.app/bin/matlab -batch "startup_oscar; run_all_tests"` from the repo root
+works from Claude's shell (the MATLAB MCP tool reported "no valid MATLAB environments"; batch mode is the fallback). So steps are
+verified in real MATLAB in-session; Octave (§0.6) is only for cloud sessions. Vince asked (Nov 25) to use Sonnet/Haiku subagents where useful.
 
 ### 0.1 Status by step
 
 | Step | Status | Where to check |
 |---|---|---|
-| Phase 0 (S0.1–S0.5), Phase 1 (S1.1–S1.4) | **done**, MATLAB-verified on Vince's Mac (Nov 23) | `docs/AI_LOG.md`, `tests/test_params/inputs/simulate/loaders.m` |
+| Phase 0 (S0.1–S0.5), Phase 1 (S1.1–S1.4) | **done**, MATLAB-verified (Nov 23) | `docs/AI_LOG.md`, `tests/test_params/inputs/simulate/loaders.m` |
 | Phase 2 / CP1 (S2.1–S2.9 [REQ]) | **done**, MATLAB-verified (Nov 23) | `tests/demo_cp1.m`, `report/figures/cp1_*.png`, `report/tables/*.csv` |
-| S2.7 [EXT] mixed-damping split (`fit_mixed_damping`, `_dry` preset) | **deferred** (REQ-first rule) | DESIGN_LOG S2.7 ruling |
-| S3.1 engaged model test | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_engaged.m` (8 tests) |
-| S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figures eye-checked Nov 25 | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
-| S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figures eye-checked Nov 25 | `tests/demo_cp2.m` part 1 |
-| S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
-| S3.5 motor → cart idealized demo | **done**, MATLAB-verified Nov 25 (97/97), figure eye-checked and committed (`84239ef`); re-render after the (b) title shortening pending | `tests/test_motor_to_ym.m`, `analysis/motor_to_ym.m`, `demo_cp2` part 3 |
-| S3.6 `step_metrics` | **done**, MATLAB-verified Nov 25 (103/103; demo table exact) | `tests/test_step_metrics.m` (6 tests), `analysis/step_metrics.m`, `demo_cp2` part 4 (printed table) |
-| S3.7 Lab 2 Part A import + comparison | **done**, MATLAB-verified Nov 25 (167/167; RMSE 2e-8 mm); figures eye-checked + committed (`cb23643`) | `tests/test_lab2_partA.m` (7 tests), `analysis/compare_model_data.m`, `demo_cp2` part 5 → `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `report/tables/cp2_partA_metrics.csv` |
-| S3.8 Δk/Δc | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/delta_kc.m`, `tests/test_delta_kc.m` (5), `demo_cp2` part 6 → `report/tables/cp2_delta_k_c.csv` |
-| S5.1 friction (coulomb_stick loop) | **done**, MATLAB-verified Nov 25 (167/167) (Sonnet subagent, reviewed) | `tests/test_friction.m` (14), `models/friction_events.m`, `oscar_simulate` stick/slip loop |
-| S4.4 `poles_zeros` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/poles_zeros.m`, `tests/test_poles_zeros.m`; s-plane plot comes with demo_cp3/GUI |
-| S4.5 `pointwise_id` | **done**, MATLAB-verified Nov 25 (167/167) (Haiku subagent, reviewed) | `analysis/pointwise_id.m`, `tests/test_pointwise.m`; table/readout come with demo_cp3 (S4.6) and the GUI |
-| S4.7 `order_hypothesis` | **written + Octave-checked; needs a MATLAB run** (Sonnet subagent, reviewed) | `analysis/order_hypothesis.m`, `tests/test_order_hypothesis.m` (11) |
-| S4.1–S4.3 FRF theory / sim / sine fit | **done**, MATLAB-verified Nov 25 (167/167) (functions from S3.4; `test_frf` by a Sonnet subagent, reviewed) | `tests/test_frf.m` (13): sim vs theory for all 5 I/O pairs; TA 1–6 Hz refit vs summary 0.115 % / 0.002° |
-| S3.9–S3.10 friction in engaged step/sine + demo_cp2 finish | **done**, MATLAB-verified Nov 25 (167/167; read-outs exact); figure eye-checked, re-coloured, committed (`cb23643`) (Sonnet subagent, reviewed) | `tests/test_friction_engaged.m` (7), `analysis/friction_stick_band.m`, `analysis/friction_sine_gain.m`, `demo_cp2` part 7 → `cp2_friction_step_sine.png` |
-| S4.6, S4.8, S4.10 (`demo_cp3`), then Phases 5–8 | **todo — S4.6 is next** | §0.3 below; plan §9 onward |
+| S2.7 [EXT] mixed-damping split | **deferred** (REQ-first rule) | DESIGN_LOG S2.7 ruling |
+| Phase 3 / CP2 (S3.1–S3.10, incl. S3.2 [EXT]) | **done**, MATLAB-verified Nov 25; cp2 figures committed (`cb23643`) | `tests/demo_cp2.m` parts 1–7, `report/figures/cp2_*.png`, `report/tables/cp2_*.csv` |
+| S5.1 friction (eqviscous, coulomb_stick, coulomb_tanh) | **done**, MATLAB-verified Nov 25 | `tests/test_friction.m` (14), `models/friction_events.m` |
+| S4.1–S4.5 FRF theory/sim/sine fit, poles_zeros, pointwise_id | **done**, MATLAB-verified Nov 25 | `tests/test_frf.m`, `test_poles_zeros.m`, `test_pointwise.m` |
+| S4.7 `order_hypothesis` | **done**, MATLAB-verified Nov 25 (178/178) | `analysis/order_hypothesis.m`, `tests/test_order_hypothesis.m` (11) |
+| S4.6 + S4.8 `demo_cp3` parts 1–2 | **done**, MATLAB-verified Nov 25 (182/182); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp3.m`; new `analysis/lab2_xym_points.m` + `tests/test_lab2_xym_points.m` (4); `report/figures/cp3_*.png` (5), `report/tables/cp3_*.csv` (3) |
+| S4.9 [EXT] LS identification | todo, only after all [REQ] (REQ-first rule) | plan §9 |
+| S4.10, S5.2 → S8 | todo | §0.3 below; plan §9 onward |
 
-Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
+Schedule check: the plan had Phase 4 on Thu–Fri Nov 26–27; CP3 [REQ] content is done on Wed Nov 25, so we are a day ahead.
 
-### 0.2 Open items to close first (MATLAB on the Mac)
+### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-State at end of Nov 25: MATLAB `run_all_tests` **167/167** and `demo_cp2` parts 1–7 with every read-out exact. All cp2 figures
-and tables are eye-checked and committed (`cb23643`, incl. the re-coloured `cp2_friction_step_sine.png`; checked by the lead Nov 25).
-**One item is still open:** `714bc5a` **S4.7 `order_hypothesis`** (+11 tests) was checked in Octave only, so `run_all_tests` must now report **178/178**:
+Nothing has to be re-run: Claude ran `run_all_tests` (182/182) and `demo_cp3` in MATLAB R2026b batch mode on Nov 25.
+**Eye check only:** open the five `report/figures/cp3_*.png`. What they should show:
+- `cp3_lab2_XYm.png`: filled circles (raw 1–6 Hz refit) and open diamonds (summary-only 1.25/1.5/1.75 Hz) sit on the solid Case C line;
+  dashed required-model line peaks too high (5.59 vs 2.33 mm/mm at ≈1.41 Hz) and its phase falls to −180° while data recover toward −90° (−128° at 6 Hz).
+- `cp3_lab2_XF.png`: diamonds on the 1/(ms²+cs+k) line in mm/N (max gain error 0.02 %, phase 0.00°).
+- `cp3_pointwise_lab2.png`: X/F estimates flat on 8.944 rad/s and ζ 0.2236; X/Yₘ (cm = 0 assumed) drift 9.05 → 13.42 rad/s, ζ 0.043 → 1.555.
+- `cp3_pointwise_sensitivity.png`: 0.1 % magnitude error → ωn error 0.74 % at r = 0.25, 0 at r = 1; grey band r < 0.224 (1−a < 0.05).
+- `cp3_splane.png`: TA poles at ≈ ±8.9j (Re −2.0 Case A, −1.0 Case C, −0.4 required), Case C zero at −33.3, OSCAR 7 poles −4.59 ± 26.18j.
+Printed demo_cp3 read-outs (exact): S4.6 table 8.9443 / 0.1118 (a) and 8.9443 / 0.0447 (b) at every r; order hypothesis: X/F, X/Ym −40.1 dB/dec two poles;
+Case C −20.0 dB/dec, φmin −144.1° at 2.448 Hz → −90.5°; both TA data sets "not reliably identifiable" (span 0.778 decade < 1).
+**If Vince reports a wrong figure, fix that first.**
+
+```matlab
+cd '~/Projects/OSCAR Digital Twin'; startup_oscar; run_all_tests   % expect 182/182 (22 test files)
+demo_cp3                                                            % writes cp3_*.png and cp3_*.csv
 ```
-git pull
-matlab -batch "startup_oscar; r = run_all_tests; assert(all([r.Passed]))"   % expect 178/178
-```
-If it passes: mark S4.7 "done, MATLAB-verified <date>" in 0.1, change its two AI_LOG rows from "Still to do: run in MATLAB" to
-"MATLAB run passed <date>", remove "MATLAB run pending" from its TODO line, commit. Expected S4.7 numbers: X/F and X/Ym −40.06 dB/dec,
-two poles; Case C −20.04 dB/dec, phase min −144.1° at 2.448 Hz recovering to −90.5°; Theta/U integrator, lf −20 dB/dec.
 
-Reference read-outs (all MATLAB-confirmed Nov 25; use them to spot regressions):
-Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.
-Step figure: overshoot to ≈ 8.4 mm, rings, settles at 5 mm by ≈ 1.5 s. Sine figure: short transient, then ±5.6 mm.
-Case C figure (TA settings, exact): Case C PO 72.81 % vs zero-free 70.23 % (dotted line just below the Case C first peak), ζ from PO 0.1005 vs true 0.1118; Case C decays visibly faster than the required model.
-Motor (exact, ASSUMED τ 0.05 s, K 50): ω(end) = 10.0000 rad/s, θ slope 10.0000 rad/s; Ω/U at 1/τ: 35.3553, −45.00°; Θ/U at 1/τ: 1.7678, −135.00°;
-sim vs theory gain error ≈ 2e-6, phase error < 0.001°. Motor step figure: u steps 0 → 0.2 at 0.1 s; ω rises to 10 rad/s (63 % at the dotted t_s + τ line);
-θ is flat then a straight ramp. FRF figure: markers sit on the lines; Ω/U flat at 50 then −20 dB/dec past 20 rad/s, phase 0 → −90°;
-Θ/U a straight −20 dB/dec line steepening to −40, phase −90° → −180°.
-S3.5 (exact, TA cart + ASSUMED motor): (a) x(end) = 4.999 mm (5.000 expected; 20 s leaves 3e-4 of the ringing); (b) u0 = 0.1789 → crank 1.4235 Hz = fn;
-cart amplitude last 2 cycles 55.88 mm vs steady state 55.90 mm. Figure 2×2: left (a) step and ringing to 5 mm; right (b) constant ±10 mm crank,
-cart amplitude growing over ~10 s to the dashed ±55.9 mm lines; three-line title incl. the banner "Actuator displacement is prescribed; …".
-S3.6 printed table (exact): ta_partA_c4 PO 48.640 %, tp 0.3604, Td 0.7207, ζ1 0.2236, ωn1 8.9443, rise 0.1375, settle 1.8903;
-ta_partA_c20 NaN ×5, rise 0.4421, settle 0.7947, plus the note "… no overshoot … A monotonic response does not prove overdamping."
-S3.7 (TA files): trial 1 PO ≈ 48.64 %, ζ1 0.2236, rise 0.137 s, settle 1.891 s; trial 2 PO not applicable; model RMSE < 0.1 mm both;
-c sweep 10/20/30 picks 20. Eye check `cp2_lab2_partA.png`: TA markers sit on the model line in both trials, Part A banner present.
-S3.9 (TA cart, Fc 0.05 N ASSUMED): x_ss 5.0000 mm, band ±0.6250 mm; final x OFF 5.0000, eqviscous 5.0000, Coulomb 5.2146 mm (1 stick).
-Gain at 1 Hz, A = 2/5/10 mm: fixed-Xref viscous 0.8285 ×3; automatic-Xref 0.7243/0.9019/0.9495; Coulomb 0.7437/0.9199/0.9551; OFF |H| 0.9796.
-Eye check `cp2_friction_step_sine.png`: top, Coulomb (yellow) freezes flat inside the dotted band above the dashed x_ss, viscous
-(orange) settles on x_ss; bottom, purple squares flat, Coulomb (yellow) and automatic-viscous (orange) rise toward the dashed |H| line.
-**If a test fails or a figure is wrong, fix that first, before the next step.**
+### 0.3 NEXT STEP: S4.10 finish `demo_cp3` + S5.2 friction study (`demo_cp4` part 1) [REQ]
 
-### 0.3 NEXT STEP: S4.6 + S4.8 — `tests/demo_cp3.m` parts 1–2 (S4.7 `order_hypothesis` is already built) [REQ]
+1. **S4.10** (small): `demo_cp3` already has the header, parts 1–2 and an output list. Add a closing **summary block** printing the CP3
+   answers in one place for the report: (i) correct I/O pairs and units (X/Ym mm/mm, X/F mm/N, X/U not available); (ii) likely order
+   per pair with the limitation; (iii) pointwise result: X/F valid 8.944/0.224, X/Ym not valid (zero), sensitivity rule "use r ≳ 0.5";
+   (iv) required-model mismatch near resonance and above (cm omitted). No new numbers: reuse the variables already computed.
+2. **S5.2** `tests/demo_cp4.m` part 1 (plan §10 S5.2): OSCAR 7 preset (and the lecture example m 1, k 50, Fc 0.5, x0 0.25 from
+   `test_friction`): (a) free decay at two release amplitudes, viscous vs Coulomb (`coulomb_stick`) vs mixed, plus peak-amplitude vs
+   peak-number plot (straight line = Coulomb, curve = viscous; use `find_peaks_simple`); (b) phase plane x vs ẋ; (c) step behaviour
+   reuses S3.9 (`friction_stick_band`) — cite, don't redo; (d) amplitude effect (reuse `friction_sine_gain` numbers or a short sweep);
+   then overlay OSCAR 7 corrected Lab 1 peaks (`load_lab1_peaks`, offset-corrected, flag clipped 41.08 mm first peaks) on the
+   peak-vs-number axes and say in one sentence whether the real decay looks closer to linear or exponential.
+   Labels: lecture example = ILLUSTRATIVE-style "lecture example (not OSCAR)"; OSCAR 7 Fc is ASSUMED (D9: never friction ON with the
+   plain Lab 1 c0 preset without saying so). Figures `report/figures/cp4_friction_*.png`.
+   A Sonnet subagent can draft demo_cp4 part 1; the lead reviews, runs it in MATLAB and views every figure.
+**Verify:** `run_all_tests` in MATLAB batch; demo runs; figures viewed. Log (AI_LOG, DESIGN_LOG if any ruling), trace, TODO, commit, push, rewrite §0.
 
-Plan text is in §8 (S4.6, S4.7, S4.8). Building blocks exist: `frf_theory`, `frf_by_simulation`, `frf_from_timeseries`,
-`load_lab2_summary` (XYm summary + raw windows), `poles_zeros`, `pointwise_id` (normalized M, 1−a check, validity by ioType).
+### 0.4 After S5.2
 
-1. ~~S4.7 `order_hypothesis`~~ **done (Octave; needs MATLAB)** — `analysis/order_hypothesis.m` + `tests/test_order_hypothesis.m` (pure function, Octave-testable):
-   evidence = high-frequency slope (dB/dec over the top decade), phase start/min/end, pole/zero count from `poles_zeros`;
-   output hypothesis + evidence lines + limitations. Tests: X/F and X/Ym → −40 dB/dec, phase → −180°, "two poles";
-   X/Ym_caseC → −20 dB/dec, phase min ≈ −144° near 2.45 Hz recovering toward −90° → "two poles and one zero; don't infer order
-   from phase alone"; Omega/U → −20, one pole; Theta/U → integrator noted.
-2. **S4.6 `demo_cp3` part 1**: pointwise table at r = 0.25 … 2 for the TA engaged prototype (all 8.944 / 0.1118) + the
-   0.1 % sensitivity curve vs r → `report/tables/cp3_pointwise_ideal.csv`, `report/figures/cp3_pointwise_sensitivity.png`.
-3. **S4.8 `demo_cp3` part 2**: X/Ym TA (raw 1–6 Hz refit + summary-only 1.25/1.5/1.75) with required and Case C [EXT] theory;
-   X/F TA summary (D10) with 1/(ms²+cs+k); pointwise on X/F data (≈ 8.94 / 0.224 everywhere) vs on X/Ym data (drifts: numerator zero);
-   X/U row "not available: no PWM data". Separate axes per I/O pair (rule 8). Plus the s-plane plot (S4.4 `poles_zeros`).
-   `demo_cp3` also prints `order_hypothesis` (S4.7) for every FRF of S4.1 (hypothesis + evidence + limitations), and saves the
-   s-plane figure `report/figures/cp3_s_plane.png` (poles ×, zeros ○; one marker set per subsystem, labelled; Case C zero at −33.3).
-   Follow `tests/demo_cp2.m` as the template: header listing parts, `figDir`/`tabDir`, `theme(fig,'light')`, `tiledlayout`,
-   `exportgraphics(...,'Resolution',150)`, source labels via `source_label(...)`, local `headroom` helper, closing summary.
-   Data: `load_lab2_summary('XYm')` / `('XF')` (summary rows), raw X/Ym files under `data/lab2/` (see `data/README.md` and
-   `tests/test_frf.m/testTaRawFilesReproduceSummary` for how the raw files are refitted, incl. the 2/3 Hz window ruling).
-**Verify:** run `demo_cp3` in MATLAB; check printed numbers against the plan (8.944 / 0.1118 constant; X/F pointwise ≈ 8.94 / 0.224;
-X/Ym pointwise drifts); look at every figure. Any new analysis function gets a test first. Log, commit `S4.6/S4.8: demo_cp3 …`.
-
-### 0.4 After S4.8 (remaining order; due Mon Dec 7)
-
-S4.10 finish `demo_cp3` (header, closing summary) → Phase 5: S5.2 friction study (`demo_cp4` part 1), S5.3+ accelerometer and RC
-filter → Phase 6 GUI (`app/OscarTwinApp.m`, programmatic uifigure; calls models/ and analysis/ only) → Phase 7 validation →
-Phase 8 report. S4.9 [EXT] LS identification and S2.7 [EXT] only if time allows (REQ-first rule). Check §15 schedule/cut order.
+S5.3–S5.5: `models/accel_rhs.m`, `rc_rhs.m`, `full_rhs.m` already exist (`test_simulate/testFullTwin`, `testAccelOnly`, `testRcOnly` pass)
+but the dedicated verifications are missing: write `tests/test_sensors.m` (|â/ẍ| → 1 low f, 1/(2ζa) = 25 at ωa; RC −3 dB at 15.9 Hz,
+step 1 − e^(−t/RC)) and `tests/test_full_model.m` (cart states = 2-state run within 1e-7). Then S5.6 "changes the reading only",
+S5.7 sensor/filter study (`demo_cp4` part 2), S5.8 → Phase 6 GUI (Mon Nov 30). S4.9 [EXT] only if time allows.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 

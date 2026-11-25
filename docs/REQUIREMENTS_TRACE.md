@@ -31,11 +31,11 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 |---|---|---|
 | Correct I/O TFs, never mixed | S4.1 | todo |
 | Magnitude + phase, theory and simulation | S4.1, S4.2 | todo |
-| Poles (and zeros) in the s-plane | S4.4, Tab 4 | todo |
+| Poles (and zeros) in the s-plane | S4.4, Tab 4 | done (2026-11-25, `demo_cp3` part 2 → `cp3_splane.png`; test_poles_zeros MATLAB pass) |
 | Pointwise with normalization, 1−a check, readout below graphs | S4.5, Tab 3 | todo |
-| Several frequencies, constant on ideal model, low-frequency sensitivity | S4.6 | todo |
-| Order hypothesis with limits (Case C zero) | S4.7 | todo |
-| Experimental comparison X/Yₘ + X/F, X/U "not available" | S4.8 | todo |
+| Several frequencies, constant on ideal model, low-frequency sensitivity | S4.6 | done (MATLAB-verified 2026-11-25; `tests/demo_cp3.m` part 1 → `cp3_pointwise_sensitivity.png`, `cp3_pointwise_ideal.csv`) |
+| Order hypothesis with limits (Case C zero) | S4.7 | done (MATLAB-verified 2026-11-25, test_order_hypothesis 178/178; `tests/demo_cp3.m` part 2 → `cp3_order_hypothesis.csv`) |
+| Experimental comparison X/Yₘ + X/F, X/U "not available" | S4.8 | done (MATLAB-verified 2026-11-25; `tests/demo_cp3.m` part 2 → `cp3_lab2_XYm.png`, `cp3_lab2_XF.png`, `cp3_pointwise_lab2.png`, `cp3_pointwise_lab2.csv`; `test_lab2_xym_points` 4/4) |
 | Independent FRF verification | S4.2 | in progress (`frf_by_simulation` written S3.4; motor rows pass; full `test_frf` in S4.2) |
 | [EXT] LS identification | S4.9 | todo |
 

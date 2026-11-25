@@ -6,7 +6,8 @@
 %                  the numerator zero makes PO-based zeta biased low.
 %   Part 2 (S3.4): DC motor alone, step response and Omega/U, Theta/U FRFs.
 %   Part 3 (S3.5): idealized motor -> crank -> prescribed ym -> cart (motor_to_ym).
-%   Later parts (S3.6-S3.9) are added as those steps are built.
+%   Part 4 (S3.6): step_metrics on simulated Lab 2 Part A steps, with applicability checks.
+%   Later parts (S3.7-S3.9) are added as those steps are built.
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
 %   Run:  startup_oscar; demo_cp2
@@ -250,6 +251,23 @@ linkaxes([ax ax2], 'x'); linkaxes([ax3 ax4], 'x');
 exportgraphics(fig, fullfile(figDir, 'cp2_motor_to_cart.png'), 'Resolution', 150);
 close(fig);
 fprintf('      -> %s\n', fullfile(figDir, 'cp2_motor_to_cart.png'));
+
+%% Part 4 (S3.6): step metrics only where valid (Lab 2 manual §6.1)
+% Simulated Part A steps (MODEL with the TA SIMULATION settings m 1, k 80, F0 4 N). The TA files are S3.7.
+fprintf('\nS3.6  Step metrics, %s with %s parameters (Case A direct force F0 = 4 N at 1 s)\n', ...
+    source_label('MODEL'), source_label('TA_SIM'));
+fprintf('      %-13s %8s %8s %8s %8s %8s %10s %12s\n', 'case', 'PO (%)', 'tp (s)', 'Td (s)', 'zeta1', 'wn1', 'rise (s)', 'settle (s)');
+for n = {'ta_partA_c4', 'ta_partA_c20'}
+    pA = oscar_params(n{1});
+    rS6 = oscar_simulate(pA, make_input('step_F', 'F0', 4, 't_s', 1), [0 11]);
+    sm = step_metrics(rS6.t, rS6.x, 1);
+    fprintf('      %-13s %8.3f %8.4f %8.4f %8.4f %8.4f %10.4f %12.4f\n', n{1}, sm.PO, sm.tp, sm.Td, ...
+        sm.zeta1, sm.wn1, sm.rise_10_90, sm.settling_2pct);
+    for k = 1:numel(sm.reason)
+        fprintf('        note: %s\n', sm.reason{k});
+    end
+end
+fprintf('      (NaN = not applicable; definitions: step_metrics(...).definitions)\n');
 
 % =========================================================================
 function headroom(ax, y)

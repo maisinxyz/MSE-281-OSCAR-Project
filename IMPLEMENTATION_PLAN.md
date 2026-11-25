@@ -29,7 +29,7 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
 **Last updated:** Wed Nov 25 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
-`S3.5: motor_to_ym + motor→cart demo (demo_cp2 part 3)`. Commit and push every
+`S3.6: step_metrics + test, demo_cp2 part 4`. Commit and push every
 step to this branch unless Vince names another; never open a PR unless asked.
 
 ### 0.1 Status by step
@@ -43,18 +43,19 @@ step to this branch unless Vince names another; never open a PR unless asked.
 | S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figures eye-checked Nov 25 | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
 | S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figures eye-checked Nov 25 | `tests/demo_cp2.m` part 1 |
 | S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
-| S3.5 motor → cart idealized demo | **written; figure eye-checked Nov 25 (Vince's MATLAB render, correct; (b) input title shortened after); `run_all_tests` result not yet reported** | `tests/test_motor_to_ym.m` (6 tests), `analysis/motor_to_ym.m`, `demo_cp2` part 3 → `cp2_motor_to_cart.png` |
-| **S3.6 `step_metrics`** | **NEXT** (see 0.3) | — |
-| S3.7 → S8 | todo | plan §8 onward |
+| S3.5 motor → cart idealized demo | **done**, MATLAB-verified Nov 25 (97/97), figure eye-checked and committed (`84239ef`); re-render after the (b) title shortening pending | `tests/test_motor_to_ym.m`, `analysis/motor_to_ym.m`, `demo_cp2` part 3 |
+| S3.6 `step_metrics` | **written + Octave-checked; needs a MATLAB run** | `tests/test_step_metrics.m` (6 tests), `analysis/step_metrics.m`, `demo_cp2` part 4 (printed table) |
+| **S3.7 Lab 2 Part A import + comparison** | **NEXT** (see 0.3) | — |
+| S3.8 → S8 | todo | plan §8 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.4 fully closed Nov 25 (MATLAB 91/91, figures committed `603d696`). **Pending: S3.5** — `git pull`, then run the commands below and check `cp2_motor_to_cart.png` (and that the engaged-step `x at t = 2.5 s` label now sits at the right). Commands for future steps:
+**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.5 closed Nov 25 (MATLAB 97/97; figures committed). **Pending: S3.6** — `git pull`, then run the commands below (expect 103/103, incl. `test_step_metrics` (6)); also re-render `cp2_motor_to_cart.png` (shortened (b) title) and commit it. Commands for future steps:
 
 ```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect 97/97, incl. test_motor_to_ym (6)
+cd '<project folder>'; startup_oscar; run_all_tests    % expect 103/103, incl. test_step_metrics (6)
 demo_cp2                                               % makes the 5 earlier cp2 PNGs + cp2_motor_to_cart.png
 ```
 
@@ -68,37 +69,36 @@ sim vs theory gain error ≈ 2e-6, phase error < 0.001°. Motor step figure: u s
 S3.5 (exact, TA cart + ASSUMED motor): (a) x(end) = 4.999 mm (5.000 expected; 20 s leaves 3e-4 of the ringing); (b) u0 = 0.1789 → crank 1.4235 Hz = fn;
 cart amplitude last 2 cycles 55.88 mm vs steady state 55.90 mm. Figure 2×2: left (a) step and ringing to 5 mm; right (b) constant ±10 mm crank,
 cart amplitude growing over ~10 s to the dashed ±55.9 mm lines; three-line title incl. the banner "Actuator displacement is prescribed; …".
+S3.6 printed table (exact): ta_partA_c4 PO 48.640 %, tp 0.3604, Td 0.7207, ζ1 0.2236, ωn1 8.9443, rise 0.1375, settle 1.8903;
+ta_partA_c20 NaN ×5, rise 0.4421, settle 0.7947, plus the note "… no overshoot … A monotonic response does not prove overdamping."
 **If Vince reports a failure or a wrong figure, fix that first, before the next step.** If he says they passed, update the
 AI_LOG "Still to do" notes to "MATLAB run passed <date>" and mark the steps done in 0.1.
 
-### 0.3 NEXT STEP: S3.6 — `step_metrics` [REQ]
+### 0.3 NEXT STEP: S3.7 — Lab 2 Part A step import and comparison [REQ]
 
-Plan text is in §8 (S3.6) and the rules in PHYSICS_NOTES §4 / Lab 2 manual §6.1. Signature (§4.2): `sm = step_metrics(t, x, t_step, opts)`.
+Plan text is in §8 (S3.7). Data: `data/lab2/partA_step/partA_step_trial1_c4.csv` (c 4, 11038 rows) and `..._trial2_c20.csv` (c 20, 9020 rows),
+**TA SIMULATION (not hardware)**, Case A direct force on a two-spring cart (k 40 + 40), not the motor-engaged OSCAR.
+`L2 = load_lab2_sim(file)` gives `t_s`, `x_m`, `F_N` (input by its true name), `params` (m_kg, k_total_N_m, c_N_s_m, step_force_N,
+step_onset_s), `label`. `load_lab2_sim` uses `readtable` → **Octave cannot run it**: in a cloud session write S3.7 "Octave-blind" (test
+logic checked on synthetic data where possible) and mark it "needs a MATLAB run" — do not claim it was run.
+Note `data/README.md`: x_static 50 mm in trial 1 (the TA's x may include a static offset; check `x_m(1)`; `step_metrics` handles offsets).
 
-1. **`tests/test_step_metrics.m`** first (closed forms inside the test, labelled CROSS-CHECK):
-   - Simulated underdamped step (e.g. `ta_partA_c4`: m 1, k 80, c 4 → ζ 0.2236, ωn 8.944; `step_F` 4 N at 1 s, tspan [0 11]):
-     PO = 100·exp(−ζπ/√(1−ζ²)) = 48.64 %, tp − t_s = π/ωd, Td from successive peaks = 2π/ωd, ζ1 and ωn1 back within 1e-3;
-     x_final = F0/k; rise (10–90 %) and settling (±2 %) vs values computed in the test from the closed-form trace on a fine grid.
-   - Overdamped (`ta_partA_c20`, ζ 1.118): `applicable.PO == false`, reason contains "no overshoot" and
-     "A monotonic response does not prove overdamping"; ζ1/ωn1/Td are NaN; rise and settling still computed.
-   - One peak only (heavily damped but underdamped, e.g. ζ 0.8): PO computed, Td NaN with reason "only one peak".
-   - Noise threshold: an overshoot below 0.5 % of the step is treated as none.
-   - Step direction: a negative step gives the same PO (use |·|).
-   - x_initial = mean of x before t_step (or x(1) if none).
-2. **`analysis/step_metrics.m`**: §4.5 header. Outputs: x_initial, x_final (mean of the last 5 % of the record; flag `settled_at_end` false if
-   the last 5 % still varies by > 2 % of the step), step size, peak, PO [%], tp [s after t_step], Td (mean spacing of successive peaks of
-   x − x_final), ζ1 = −ln(PO/100)/√(π²+ln²(PO/100)), ωd1 = 2π/Td, ωn1 = ωd1/√(1−ζ1²), rise_10_90 [s], settling_2pct [s], `applicable`
-   (struct: PO, Td, zeta), `reason` (cell of strings), `definitions` (text for the report: "rise = first 10 % → first 90 % crossing",
-   "settling = last time |x − x_final| > 2 % of |step|"). Use `find_peaks_simple` for peaks. No toolbox.
-3. **`demo_cp2` part 4 (S3.6)**: print the metrics table for the two simulated Part A cases (`MODEL`); the TA files themselves are S3.7.
-**Verify:** test passes; the plan's TA values (trial 1: PO 48.639 %, ζ 0.2236 ± 0.002, Td 0.721 s, ωn 8.94 ± 0.02, rise 0.137 s,
-settling 1.891 s; trial 2: PO not applicable, rise 0.442 s, settling 0.795 s) are reproduced on the **simulated** traces within rounding
-(the TA-file check happens in S3.7, needs MATLAB for `readtable`). Then log, commit `S3.6: step_metrics + test, demo_cp2 part 4`.
+1. **`tests/test_lab2_partA.m`** (needs MATLAB): load both files; `step_metrics(L2.t_s, L2.x_m, step time from the F_N column)`
+   (first t where F_N departs from its initial value) → trial 1: PO 48.639 % ± 0.05, ζ1 0.2236 ± 0.002, Td 0.721 ± 0.005 s,
+   ωn1 8.94 ± 0.02, rise 0.137 ± 0.003 s, settling 1.891 ± 0.005 s; trial 2: PO not applicable, rise 0.442 ± 0.003 s, settling 0.795 ± 0.005 s.
+   Model comparison: `ta_partA_c4/c20` presets driven by `make_input('array', 't', L2.t_s, 'y', L2.F_N, 'signal','F')` (or `step_F`
+   with F0 and onset from the file) with x0 = the file's initial state; RMSE(model x − TA x) < 0.1 mm for both trials (plan verify).
+2. **`analysis/compare_model_data.m`** (§4.2 contract): `cmp = compare_model_data(res, D)` — interpolate the model onto the data
+   times, residual r = x_model − x_data, RMSE, max |r|, both in m and mm, labels of both sources. Small, testable on synthetic data in Octave.
+3. **`demo_cp2` part 5 (S3.7)**: figure `cp2_lab2_partA.png`: per trial F(t) (top) and x(t) (bottom), TA SIMULATION (markers/thin) vs
+   MODEL (line); metrics side by side (TA file vs model) printed as a table and saved to `report/tables/cp2_partA_metrics.csv`.
+   Then "compare trial simulations" for trial 2: model runs with c = 10, 20, 30 overlaid, RMSE each; sentence: "a single ζ is not
+   identifiable from PO for a monotonic response; c = 20 is selected by whole-curve RMSE, not by PO." Title/banner: "Part A is a
+   direct-force step (Case A) on a two-spring cart, not the motor-engaged OSCAR."
+**Verify:** MATLAB run; tables/figure inspected. Then log, commit `S3.7: Lab 2 Part A import, compare_model_data, demo_cp2 part 5`.
 
-### 0.4 After S3.6 (order of the remaining Phase 3 steps)
+### 0.4 After S3.7 (order of the remaining Phase 3 steps)
 
-S3.7 Lab 2 Part A import and comparison (`load_lab2_sim` on `data/lab2/partA_step/partA_step_trial{1_c4,2_c20}.csv`, fields
-`t_s`, `x_m`, `F_N`, `params.step_onset_s`; needs `readtable` → MATLAB, so in a cloud session write it Octave-blind and say so) →
 S3.8 Δk/Δc "not reliably identifiable" text/table row → S3.9 friction in the engaged step/sine (needs S5.1 `friction_force` stick/slip loop;
 build S5.1 first, the plan allows it) → S3.10 finish `demo_cp2`. Then Phase 4 (CP3, 25 marks): S4.1 (`frf_theory`) and S4.3
 (`frf_from_timeseries`) exist already; S4.2 needs `test_frf.m` covering X/Ym, X/F, Ahat/Xdd, Vf/Va sim-vs-theory and S4.3's TA-file check.

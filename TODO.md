@@ -36,7 +36,7 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [x] `models/motor_rhs.m`: τ ω̇ + ω = K u, θ̇ = ω. Time response and FRF on their own. Note that it is not a position servo (S3.4; MATLAB run pending)
 - [x] Idealized motor→cart demo. State whether yₘ is prescribed or includes cable-load feedback. No PWM→cart claim (S3.5 `motor_to_ym`, demo_cp2 part 3; MATLAB run pending)
 - [ ] `analysis/load_lab2_sim.m`: read TA CSVs and keep `data_source` and units
-- [ ] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable"
+- [x] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable" (S3.6; MATLAB run pending)
 - [ ] Apply to TA Part A trial 1 (expect ζ ≈ 0.2236, ωn ≈ 8.94) and trial 2 (overdamped → PO not applicable)
 - [ ] Δk, Δc between Lab 1 and Lab 2: **not reliably identifiable** with current data (different system), so explain why
 - [ ] `tests/test_engaged.m` (written S3.1, Octave-checked; run in MATLAB), `tests/test_motor.m` (written S3.4, Octave-checked; run in MATLAB)

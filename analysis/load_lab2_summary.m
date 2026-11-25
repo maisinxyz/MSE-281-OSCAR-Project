@@ -12,7 +12,8 @@ function S = load_lab2_summary(which)
 %     summary_only  true where no raw waveform exists (never recompute those points)
 %     n, label = source_label('TA_SIM'), file, params
 %   'XYm' adds: gain_mm_per_mm, gain (= same, m/m), input_amplitude_m, fit_residual,
-%               duplicate_block_matches
+%               duplicate_block_matches, window_start_s / window_end_s [s] and window_samples
+%               (the TA's fit window; the raw 2 and 3 Hz exports end before their window does)
 %   'XF'  adds: gain_mm_per_N, gain_m_per_N (SI, via unit_conv), X_mm, Fa_N
 %
 %   Note on the X/Ym file: it starts with a header and three rows (1, 1.25, 1.5 Hz),
@@ -34,6 +35,9 @@ switch upper(char(which))
         S.delay_s = T.equivalent_signed_delay_s;
         S.input_amplitude_m = T.input_amplitude_SI(1);
         S.fit_residual = T.fit_relative_RMS_residual;
+        S.window_start_s = T.window_start_s;        % the TA's sine-fit window [s] (for reproducing the fit)
+        S.window_end_s = T.window_end_s;
+        S.window_samples = T.samples;
         S.summary_only = ismember(S.f_Hz, [1.25 1.5 1.75]);
         S.params = struct('m_kg', T.mass_kg(1), 'km_N_m', T.k1_or_km_N_m(1), ...
             'k0_N_m', T.k2_or_k0_N_m(1), 'c0_N_s_m', T.c_or_c0_N_s_m(1), 'cm_N_s_m', T.cm_N_s_m(1));

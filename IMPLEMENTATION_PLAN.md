@@ -49,7 +49,8 @@ directly to `main`; do not create feature branches or PRs unless Vince asks. The
 | S3.8 Δk/Δc | **written + Octave-checked; needs a MATLAB run** (Haiku subagent, reviewed) | `analysis/delta_kc.m`, `tests/test_delta_kc.m` (5), `demo_cp2` part 6 → `report/tables/cp2_delta_k_c.csv` |
 | S5.1 friction (coulomb_stick loop) | **written + Octave-checked; needs a MATLAB run** (Sonnet subagent, reviewed) | `tests/test_friction.m` (14), `models/friction_events.m`, `oscar_simulate` stick/slip loop |
 | S4.4 `poles_zeros` | **written + Octave-checked; needs a MATLAB run** (Haiku subagent, reviewed) | `analysis/poles_zeros.m`, `tests/test_poles_zeros.m`; s-plane plot comes with demo_cp3/GUI |
-| **S3.9–S3.10, S4.2–S4.3** | **in progress** (Sonnet subagents, Nov 25) | — |
+| S4.1–S4.3 FRF theory / sim / sine fit | **written + Octave-checked; needs a MATLAB run** (functions from S3.4; `test_frf` by a Sonnet subagent, reviewed) | `tests/test_frf.m` (13): sim vs theory for all 5 I/O pairs; TA 1–6 Hz refit vs summary 0.115 % / 0.002° |
+| **S3.9–S3.10** | **in progress** (Sonnet subagent, Nov 25) | — |
 | S3.9 → S8 | todo | plan §8 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.

@@ -1,0 +1,5 @@
+trial,c_N_s_m,source,PO_pct,tp_s,Td_s,zeta1,wn1_rad_s,rise_10_90_s,settling_2pct_s,note
+1,4,TA SIMULATION,48.639668185643,0.360365790227963,0.72073074359223,0.223606793638096,8.94427240461091,0.137452976263672,1.89031205617232,""
+1,4,MODEL,48.6396681162989,0.360365789621513,0.720730749405027,0.223606794058294,8.9442723333587,0.137452976278101,1.89031205595781,""
+2,20,TA SIMULATION,NaN,NaN,NaN,NaN,NaN,0.442097445777356,0.794687666408687,"PO, Td, zeta1, wn1 not applicable: no overshoot above 0.5 % of the step (monotonic). A monotonic response does not prove overdamping."
+2,20,MODEL,NaN,NaN,NaN,NaN,NaN,0.442097445452885,0.794687667429106,"PO, Td, zeta1, wn1 not applicable: no overshoot above 0.5 % of the step (monotonic). A monotonic response does not prove overdamping."

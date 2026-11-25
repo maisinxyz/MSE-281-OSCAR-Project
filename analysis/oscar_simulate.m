@@ -31,11 +31,22 @@ function res = oscar_simulate(p, in, tspan, opts)
 %     - eqviscous friction: wref, Xref resolved here when NaN (free: wn, |x0|;
 %       step: wn, |x_ss|; sine: forcing w, |H(jw)|*A of the friction-free model).
 %     - Output resampled with deval on a uniform grid (step opts.dt).
-%     - 'coulomb_stick' needs the stick/slip event loop (S5.1) and is refused until then.
+%     - 'coulomb_stick' (S5.1) runs the stick/slip event loop inside every segment: ode45 with
+%       constant friction sign s and odeset('Events', friction_events), which stops at xd = 0.
+%       There the net non-friction force Fnet (spring + coupling + applied, at rest) decides:
+%       |Fnet| <= Fc*(1+1e-6)  -> STICK: x held, xd = 0 (ode45 on the stuck RHS, xdd = 0) until
+%                                 an event on |Fnet| - Fc rises through zero (breakaway), or the
+%                                 segment ends (a step input never breaks away again);
+%       |Fnet| >  Fc           -> REVERSE: sign = sign(Fnet), ode45 restarts from xd = 0.
+%       Pieces are stitched per segment, then resampled with deval onto the uniform grid
+%       (stuck pieces give constant x, xd = 0, xdd = 0). res.stick counts the events.
+%       Fc = 0 skips the loop (it is the friction-free model). MaxStep for sine inputs still applies.
 %
 %   Output res: t, X, x, xd, xdd, ahat, va, vf, w, theta, z, zd, input, input_name, ym,
 %     nsteps (ode45 steps, all segments), segments (edges), c_eq, p (resolved), in, label,
-%     solver = 'ode45', opts, subsystem, states. Fields not produced by a subsystem are [].
+%     solver = 'ode45', opts, subsystem, states, stick. Fields not produced by a subsystem are [].
+%     stick = [] unless 'coulomb_stick' ran; then a struct with n_stick (slip -> stick),
+%     n_reverse, n_breakaway (stick -> slip) and the event times t_stick, t_reverse, t_breakaway [s].
 
 if nargin < 4 || isempty(opts)
     opts = struct();
@@ -90,12 +101,19 @@ if isCart && p.fric.on
             p = resolve_eqviscous(p, in);
             [~, c_eq] = friction_force(0, p, []);
         case 'coulomb_stick'
-            error('oscar_simulate:notYet', ...
-                'coulomb_stick needs the stick/slip event loop, built in S5.1.');
+            c_eq = NaN;                       % piecewise constant force, no equivalent viscous
         case 'coulomb_tanh'
             c_eq = NaN;
     end
 end
+
+useStick = isCart && p.fric.on && strcmp(p.fric.model, 'coulomb_stick') && p.fric.Fc > 0;
+if useStick
+    if strcmp(opts.subsystem, 'cart')         % same equations as free/engaged/force_msd_rhs, but the
+        rhs = @(t, x, p, in) [x(2); cart_accel(t, x(1), x(2), p, in)];   % input struct carries fric_sgn
+    end
+end
+stickInfo = [];
 
 % ---- ode45 options ------------------------------------------------------
 maxStep = opts.MaxStep;
@@ -132,28 +150,37 @@ for s = 1:numel(edges) - 1
     if isCart && p.engaged && p.caseC && strcmp(sig, 'ym') && segJump(s) ~= 0
         Xs(2) = Xs(2) + p.cm * segJump(s) / p.m;          % Case C velocity jump
     end
-    sol = ode45(@(tt, xx) rhs(tt, xx, p, segIn), [ta tb], Xs, odeopts);
-    nsteps = nsteps + sol.stats.nsteps;
-    if s < numel(edges) - 1
-        idx = t >= ta & t < tb;
+    if useStick
+        [parts, Xs, ns, stickInfo] = stick_slip_segment(rhs, p, segIn, ta, tb, Xs, odeopts, stickInfo);
+        nsteps = nsteps + ns;
     else
-        idx = t >= ta;
+        sol = ode45(@(tt, xx) rhs(tt, xx, p, segIn), [ta tb], Xs, odeopts);
+        nsteps = nsteps + sol.stats.nsteps;
+        parts = struct('sol', sol, 'ta', ta, 'tb', tb, 'in', segIn);
+        Xs = sol.y(:, end);
     end
-    if any(idx)
-        X(idx, :) = deval(sol, t(idx))';
-        inputGrid(idx) = segIn.fun(t(idx));
-        if isCart
-            xdd(idx, 1) = cart_accel(t(idx), X(idx, 1), X(idx, 2), p, segIn); %#ok<AGROW>
+    for j = 1:numel(parts)                     % one piece, or the stick/slip pieces of this segment
+        if s == numel(edges) - 1 && j == numel(parts)
+            idx = t >= parts(j).ta;
+        else
+            idx = t >= parts(j).ta & t < parts(j).tb;
+        end
+        if any(idx)
+            X(idx, :) = deval(parts(j).sol, t(idx))';
+            inputGrid(idx) = parts(j).in.fun(t(idx));
+            if isCart
+                xdd(idx, 1) = cart_accel(t(idx), X(idx, 1), X(idx, 2), p, parts(j).in); %#ok<AGROW>
+            end
         end
     end
-    Xs = sol.y(:, end);
 end
 
 % ---- results -------------------------------------------------------------
 res = struct('t', t, 'X', X, 'x', [], 'xd', [], 'xdd', [], 'ahat', [], 'va', [], 'vf', [], ...
     'w', [], 'theta', [], 'z', [], 'zd', [], 'input', inputGrid, 'input_name', sig, 'ym', [], ...
     'nsteps', nsteps, 'segments', edges, 'c_eq', c_eq, 'p', p, 'in', in, 'label', p.label, ...
-    'solver', 'ode45', 'opts', opts, 'subsystem', opts.subsystem, 'states', {states});
+    'solver', 'ode45', 'opts', opts, 'subsystem', opts.subsystem, 'states', {states}, ...
+    'stick', stickInfo);
 if strcmp(sig, 'ym')
     res.ym = inputGrid;
 end
@@ -183,6 +210,78 @@ for i = 1:numel(f)
     if ~isfield(opts, f{i})
         opts.(f{i}) = d.(f{i});
     end
+end
+end
+
+function [parts, Xs, nsteps, info] = stick_slip_segment(rhs, p, segIn, ta, tb, Xs, odeopts, info)
+% coulomb_stick: integrate [ta, tb] as a chain of pieces with constant friction state (S5.1).
+%   Piece kinds (segF.fric_mode): 'slip' with fric_sgn = +-1, or 'stick' with fric_sgn = 0.
+%   Each piece is one ode45 call that ends at tb or at a friction_events terminal event.
+%   parts(j): sol (ode45 solution), ta/tb (piece time span), in (segment input incl. fric_sgn).
+Fc = p.fric.Fc;
+tolStick = 1e-6;                              % stick if |Fnet| <= Fc*(1 + tolStick) (boundary cases)
+maxPieces = 1e5;
+if isempty(info)
+    info = struct('n_stick', 0, 'n_reverse', 0, 'n_breakaway', 0, ...
+        't_stick', zeros(1, 0), 't_reverse', zeros(1, 0), 't_breakaway', zeros(1, 0));
+end
+parts = struct('sol', {}, 'ta', {}, 'tb', {}, 'in', {});
+nsteps = 0;
+tcur = ta;
+% first decision of the segment (state may already be moving, e.g. after a Case C jump)
+fromEvent = 'start';
+while tb - tcur > 1e-12 * max(1, abs(tb))
+    if numel(parts) >= maxPieces
+        error('oscar_simulate:frictionLoop', ...
+            'coulomb_stick produced more than %d stick/slip pieces (chattering?).', maxPieces);
+    end
+    segF = segIn;
+    if Xs(2) ~= 0
+        sgn = sign(Xs(2));                    % moving: slide with the velocity's sign
+    else
+        segF.fric_mode = 'stick';
+        [~, ~, ~, Fn] = friction_events(tcur, Xs, p, segF);
+        if abs(Fn) <= Fc * (1 + tolStick) && ~strcmp(fromEvent, 'breakaway')
+            sgn = 0;                          % STUCK
+        else
+            sgn = sign(Fn);                   % REVERSE or breakaway: start sliding along Fnet
+        end
+    end
+    if sgn == 0 && strcmp(fromEvent, 'slip')
+        info.n_stick = info.n_stick + 1;
+        info.t_stick(end+1) = tcur;
+    elseif sgn ~= 0 && strcmp(fromEvent, 'slip')
+        info.n_reverse = info.n_reverse + 1;
+        info.t_reverse(end+1) = tcur;
+    elseif sgn ~= 0 && strcmp(fromEvent, 'breakaway')
+        info.n_breakaway = info.n_breakaway + 1;
+        info.t_breakaway(end+1) = tcur;
+    end
+    segF.fric_sgn = sgn;
+    if sgn == 0
+        segF.fric_mode = 'stick';
+    else
+        segF.fric_mode = 'slip';
+    end
+    o = odeset(odeopts, 'Events', @(tt, xx) friction_events(tt, xx, p, segF));
+    sol = ode45(@(tt, xx) rhs(tt, xx, p, segF), [tcur tb], Xs, o);
+    nsteps = nsteps + sol.stats.nsteps;
+    hit = isfield(sol, 'ie') && ~isempty(sol.ie);
+    if hit
+        tend = sol.xe(end);
+        Xs = sol.ye(:, end);
+    else
+        tend = tb;
+        Xs = sol.y(:, end);
+    end
+    parts(end+1) = struct('sol', sol, 'ta', tcur, 'tb', tend, 'in', segF); %#ok<AGROW>
+    if hit && sgn ~= 0
+        Xs(2) = 0;                            % the slip piece ended at xd = 0
+        fromEvent = 'slip';
+    elseif hit
+        fromEvent = 'breakaway';              % |Fnet| reached Fc while stuck
+    end
+    tcur = tend;
 end
 end
 

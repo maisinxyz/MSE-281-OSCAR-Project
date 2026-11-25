@@ -18,7 +18,17 @@ function xdd = cart_accel(t, x, xd, p, in)
 %     engaged, Case C (p.caseC, EXT):          ... + cm (dym(t) - xd)
 %     disengaged, free response:               m xdd = -c0 xd - k0 x - Ff
 %   Ff = friction force from friction_force (0 when p.fric.on is false).
+%   'coulomb_stick' (S5.1): oscar_simulate passes the segment's friction state in in.fric_sgn:
+%   +1/-1 = sliding with that sign (Ff = Fc*sgn), 0 = STUCK (Ff balances the net force exactly,
+%   so xdd = 0; the stick/slip decision lives in oscar_simulate and friction_events).
 %   Source: handout §5, §6; Lab 2 manual §4 (Cases A, C); PHYSICS_NOTES §1-2.
+
+% stuck cart (coulomb_stick, in.fric_sgn == 0): static friction cancels the net force, xdd = 0
+if p.fric.on && strcmp(p.fric.model, 'coulomb_stick') && ~isempty(in) && ...
+        isfield(in, 'fric_sgn') && isequal(in.fric_sgn, 0)
+    xdd = zeros(size(x));
+    return
+end
 
 if isempty(in)
     sig = 'none';

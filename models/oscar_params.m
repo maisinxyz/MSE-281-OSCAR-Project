@@ -165,7 +165,7 @@ p = setf(p, 'engaged', false, '-', nd);
 
 fr = 'MODEL (friction default)';
 p = setf(p, 'fric.on', false, '-', 'MODEL (friction OFF by default)');
-p.fric.model = 'eqviscous';
+p = setf(p, 'fric.model', 'eqviscous', '-', 'MODEL (eqviscous = required model; coulomb_stick, coulomb_tanh = EXT)');
 p = setf(p, 'fric.Fc', 0, 'N', fr);
 p = setf(p, 'fric.Xref', NaN, 'm', 'MODEL (NaN = automatic, set in oscar_simulate)');
 p = setf(p, 'fric.wref', NaN, 'rad/s', 'MODEL (NaN = automatic, set in oscar_simulate)');

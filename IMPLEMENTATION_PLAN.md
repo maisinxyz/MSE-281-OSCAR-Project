@@ -40,8 +40,8 @@ step to this branch unless Vince names another; never open a PR unless asked.
 | Phase 2 / CP1 (S2.1–S2.9 [REQ]) | **done**, MATLAB-verified (Nov 23) | `tests/demo_cp1.m`, `report/figures/cp1_*.png`, `report/tables/*.csv` |
 | S2.7 [EXT] mixed-damping split (`fit_mixed_damping`, `_dry` preset) | **deferred** (REQ-first rule) | DESIGN_LOG S2.7 ruling |
 | S3.1 engaged model test | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_engaged.m` (8 tests) |
-| S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figure eye check pending | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
-| S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figure eye check pending | `tests/demo_cp2.m` part 1 |
+| S3.2 [EXT] Case C closed-form test | **done**, MATLAB-verified Nov 25 (done at Vince's request, overriding the REQ-first rule for this step); figures eye-checked Nov 25 | `tests/test_caseC.m` (5 tests), `demo_cp2` part 1b → `cp2_caseC_vs_required_step.png` |
+| S3.3 engaged step + sine demos | **done**, MATLAB-verified Nov 25 (x(end) 5.000 mm, sine 5.605 mm); figures eye-checked Nov 25 | `tests/demo_cp2.m` part 1 |
 | S3.4 motor module + early FRF tools | **done**, MATLAB-verified Nov 25 (91/91 tests) | `tests/test_motor.m` (7 tests); `analysis/frf_theory.m` (all S4.1 ioTypes), `frf_from_timeseries.m`, `frf_by_simulation.m`; `demo_cp2` part 2 → `cp2_motor_step.png`, `cp2_motor_frf.png`; `oscar_simulate` eqviscous now calls `frf_theory` |
 | **S3.5 motor → cart idealized demo** | **NEXT** (see 0.3) | — |
 | S3.6 → S8 | todo | plan §8 onward |
@@ -50,7 +50,7 @@ Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** Eye check done Nov 25: physics correct in all five; layout fixes pushed (DESIGN_LOG). Still open: re-run `demo_cp2` after `git pull`, glance at the four re-laid-out figures, then commit `report/figures/cp2_*.png` from the Mac. Commands for future steps:
+**Nov 25: Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** Eye check done Nov 25: physics correct in all five; layout fixes made and the re-rendered figures committed from the Mac (`603d696`) and re-checked. **Nothing pending for S3.1–S3.4.** Small leftover for S3.5: move the engaged-step `yline` label ("x at t = 2.5 s") to the right (`'LabelHorizontalAlignment','right'`), it overlaps the ringing. Commands for future steps:
 
 ```matlab
 cd '<project folder>'; startup_oscar; run_all_tests    % expect all to pass, incl. test_engaged (8), test_caseC (5), test_motor (7)

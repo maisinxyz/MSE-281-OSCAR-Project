@@ -429,9 +429,10 @@ title(tl, {'Friction in the engaged cart: ym step (top) and ym sine gain X/Y_m v
     'FontSize', 10);
 subtitle(tl, ['Source: ' source_label('MODEL_ASSUMED') ' (ode45; TA preset parameters, Fc ASSUMED)'], 'FontSize', 9);
 ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
-plot(ax, rO.t, mm(rO.x), 'LineWidth', 1.3, 'DisplayName', 'friction OFF');
-plot(ax, rV.t, mm(rV.x), 'LineWidth', 1.3, 'DisplayName', sprintf('equivalent viscous, c_{eq} = %.2f N s/m', rV.c_eq(1)));
-plot(ax, rC.t, mm(rC.x), 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
+cOff = [0 0.447 0.741]; cVa = [0.850 0.325 0.098]; cCo = [0.929 0.694 0.125]; cVf = [0.494 0.184 0.556];  % one colour per model, both panels
+plot(ax, rO.t, mm(rO.x), 'Color', cOff, 'LineWidth', 1.3, 'DisplayName', 'friction OFF');
+plot(ax, rV.t, mm(rV.x), 'Color', cVa, 'LineWidth', 1.3, 'DisplayName', sprintf('equivalent viscous (automatic X_{ref}), c_{eq} = %.2f N s/m', rV.c_eq(1)));
+plot(ax, rC.t, mm(rC.x), 'Color', cCo, 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
 tBand = [0 8];
 plot(ax, tBand, mm(Bd.x_ss)*[1 1], 'k--', 'DisplayName', sprintf('x_{ss} = %.3f mm', mm(Bd.x_ss)));
 plot(ax, tBand, mm(Bd.lo)*[1 1], ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.2, 'DisplayName', ...
@@ -444,9 +445,9 @@ title(ax, sprintf('Step: Coulomb stops %.3f mm from x_{ss}, inside the band; vis
     abs(mm(rC.x(end) - Bd.x_ss))), 'FontSize', 9);
 ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
 plot(ax, mm(amps([1 end])), gOff*[1 1], 'k--', 'DisplayName', 'friction OFF, closed-form |H|');
-plot(ax, mm(amps), gV, 's-', 'LineWidth', 1.3, 'DisplayName', 'equivalent viscous, FIXED X_{ref} = 3 mm (flat)');
-plot(ax, mm(amps), gVa, 'd--', 'LineWidth', 1.1, 'DisplayName', 'equivalent viscous, automatic X_{ref} = |H| A');
-plot(ax, mm(amps), gC, 'o-', 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
+plot(ax, mm(amps), gV, 's-', 'Color', cVf, 'LineWidth', 1.3, 'DisplayName', 'equivalent viscous, FIXED X_{ref} = 3 mm (flat)');
+plot(ax, mm(amps), gVa, 'd--', 'Color', cVa, 'LineWidth', 1.1, 'DisplayName', 'equivalent viscous, automatic X_{ref} = |H| A');
+plot(ax, mm(amps), gC, 'o-', 'Color', cCo, 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
 xlabel(ax, 'ym sine amplitude A (mm), 1 Hz'); ylabel(ax, 'gain X/Y_m (m/m), input y_m, output x');
 legend(ax, 'Location', 'southeast');
 title(ax, 'Sine: Coulomb gain depends on amplitude; a fixed-X_{ref} viscous damper does not', 'FontSize', 9);

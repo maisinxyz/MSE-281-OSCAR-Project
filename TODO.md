@@ -39,18 +39,19 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [x] `analysis/step_metrics.m`: PO, Td, ζ1, ωn1 only when underdamped. Otherwise rise/settling plus "not applicable" (S3.6; MATLAB run pending)
 - [x] Apply to TA Part A trial 1 (expect ζ ≈ 0.2236, ωn ≈ 8.94) and trial 2 (overdamped → PO not applicable) (S3.7; MATLAB run pending)
 - [x] Δk, Δc between Lab 1 and Lab 2: **not reliably identifiable** with current data (different system), so explain why (S3.8 `delta_kc`; MATLAB run pending)
+- [x] Friction in the engaged step and sine: Coulomb stick band vs equivalent viscous, amplitude-dependent gain (S3.9 `test_friction_engaged`, demo_cp2 part 7; MATLAB run pending)
 - [ ] `tests/test_engaged.m` (written S3.1, Octave-checked; run in MATLAB), `tests/test_motor.m` (written S3.4, Octave-checked; run in MATLAB)
 
 ## Checkpoint 3: FRF, order and identification
 
-- [ ] `analysis/frf_theory.m`: H(jω) for the chosen input/output (normalized 2nd order, X/Yₘ with/without cm, X/F)
-- [ ] `analysis/frf_from_sim.m`: ode45 sine runs, drop transients, sine-fit amplitude and phase (independent check vs theory)
-- [ ] `analysis/frf_from_data.m`: sine-fit the TA raw sweep files. Keep the 1.25/1.5/1.75 Hz points summary-only
-- [ ] `analysis/pointwise_id.m`: a, b, ωn, ζ with the 1−a > 0 guard, the φ = −90° case, and a validity note (not valid for Case C / X/U)
-- [ ] Poles in the s-plane for each linear subsystem
+- [x] `analysis/frf_theory.m`: H(jω) for the chosen input/output (normalized 2nd order, X/Yₘ with/without cm, X/F)
+- [x] `analysis/frf_by_simulation.m`: ode45 sine runs, drop transients, sine-fit amplitude and phase (independent check vs theory) (S4.2; MATLAB run pending)
+- [x] `analysis/frf_from_timeseries.m`: sine-fit the TA raw sweep files. Keep the 1.25/1.5/1.75 Hz points summary-only (S4.3; MATLAB run pending)
+- [x] `analysis/pointwise_id.m`: a, b, ωn, ζ with the 1−a > 0 guard, the φ = −90° case, and a validity note (not valid for Case C / X/U) (S4.5; MATLAB run pending)
+- [x] Poles in the s-plane for each linear subsystem (S4.4 `poles_zeros`; plot comes with demo_cp3; MATLAB run pending)
 - [ ] Likely-order hypothesis with evidence (slope, phase trend, poles) and limits
 - [ ] Lab 2 comparison: TA X/Yₘ vs model. X/U row = "not available — no PWM data"
-- [ ] `tests/test_frf.m`: pointwise round-trip, sim-vs-theory gain/phase
+- [x] `tests/test_frf.m` (sim-vs-theory gain/phase, TA refit) + `tests/test_pointwise.m` (round trip) (MATLAB run pending)
 
 ## Checkpoint 4: friction, sensors, GUI, validation
 

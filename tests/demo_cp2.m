@@ -9,7 +9,8 @@
 %   Part 4 (S3.6): step_metrics on simulated Lab 2 Part A steps, with applicability checks.
 %   Part 5 (S3.7): Lab 2 Part A step files (TA SIMULATION) imported, metrics, model overlay, c comparison.
 %   Part 6 (S3.8): Delta k, Delta c not reliably identifiable for OSCAR 7 (TA Case C settings quoted).
-%   Later parts (S3.9) are added as those steps are built.
+%   Part 7 (S3.9): friction in the engaged ym step and ym sine (TA cart, Fc ASSUMED): Coulomb stick band
+%                  and amplitude-dependent gain vs equivalent viscous (fixed Xref).
 %   Every number printed here is computed by functions in models/ and analysis/;
 %   this script only calls them, prints and plots. Figures: report/figures/cp2_*.png.
 %   Run:  startup_oscar; demo_cp2
@@ -379,6 +380,86 @@ Tk = cell2table(rows6, 'VariableNames', {'quantity', 'value_oscar7', 'status', .
     'ta_simulator_setting', 'units', 'ta_label', 'reason'});
 writetable(Tk, fullfile(tabDir, 'cp2_delta_k_c.csv'));
 fprintf('      -> %s\n', fullfile(tabDir, 'cp2_delta_k_c.csv'));
+
+%% Part 7 (S3.9): friction in the engaged ym step and ym sine (TA cart, Fc ASSUMED)
+% Coulomb friction stops the cart inside the band x_ss +- Fc/(k0+kc); an equivalent viscous damper never
+% does. In a sine, Coulomb makes the gain X/Ym depend on the amplitude; a viscous damper with a FIXED
+% reference amplitude Xref (a linear damper) does not. With the AUTOMATIC Xref = |H|*A, c_eq ~ 1/A and the
+% gain changes with A like a describing function: shown as a third curve.
+Fc7 = 0.05;                                   % N, ASSUMED (illustrative; no friction was measured for the TA cart)
+Xref7 = 0.003; f7 = 1;                        % FIXED eqviscous reference amplitude [m] and frequency [Hz], ASSUMED
+Y07 = 0.010;
+pOff = oscar_params('ta_engaged_required');
+pV = oscar_params('ta_engaged_required', 'fric.on', true, 'fric.Fc', Fc7);
+pV.fric.model = 'eqviscous';
+pC7 = pV; pC7.fric.model = 'coulomb_stick';
+pVfix = pV; pVfix.fric.Xref = Xref7; pVfix.fric.wref = 2*pi*f7;
+inS = make_input('step_ym', 'Y0', Y07, 't_s', 0.2);
+rO = oscar_simulate(pOff, inS, [0 40]);
+rV = oscar_simulate(pV, inS, [0 40]);
+rC = oscar_simulate(pC7, inS, [0 40]);
+Bd = friction_stick_band(pC7, Y07);
+fprintf('\nS3.9  Friction in the engaged cart (TA engaged cart, MODEL (assumed parameters)); Fc = %g N is ASSUMED\n', Fc7);
+fprintf('      D9: OSCAR 7 c0 already has friction folded in, so friction ON with it would double count; the TA cart is used.\n');
+fprintf('      ym step Y0 = %g mm: x_ss = %.4f mm, Coulomb band x_ss +- Fc/(k0+kc) = +-%.4f mm [%.4f, %.4f] mm\n', ...
+    mm(Y07), mm(Bd.x_ss), mm(Bd.half_width), mm(Bd.lo), mm(Bd.hi));
+fprintf('      final x: OFF %.4f mm, eqviscous (c_eq = %.3f N*s/m) %.4f mm, Coulomb %.4f mm (offset from x_ss %+.4f mm, inside band: %d, stick events %d)\n', ...
+    mm(rO.x(end)), rV.c_eq(1), mm(rV.x(end)), mm(rC.x(end)), mm(rC.x(end) - Bd.x_ss), ...
+    abs(rC.x(end) - Bd.x_ss) <= Bd.half_width + 1e-9, rC.stick.n_stick);
+
+amps = [0.002 0.005 0.010];                   % ym sine amplitudes [m]
+gOff = frf_theory(pOff, 2*pi*f7, 'X/Ym').mag;
+gV = zeros(size(amps)); gVa = gV; gC = gV;
+for i = 1:numel(amps)
+    gVa(i) = friction_sine_gain(pV, amps(i), f7).G;       % automatic Xref = |H|*A
+    gV(i)  = friction_sine_gain(pVfix, amps(i), f7).G;    % fixed Xref
+    gC(i)  = friction_sine_gain(pC7, amps(i), f7).G;      % Coulomb
+end
+fprintf('      ym sine at %g Hz, gain X/Ym [m/m] (input ym, output x), friction-free |H| = %.4f:\n', f7, gOff);
+fprintf('      %-36s', 'amplitude A (mm)'); fprintf('%10.1f', mm(amps)); fprintf('\n');
+fprintf('      %-36s', 'eqviscous, FIXED Xref = 3 mm'); fprintf('%10.4f', gV); fprintf('   (identical: linear damper)\n');
+fprintf('      %-36s', 'eqviscous, automatic Xref = |H|*A'); fprintf('%10.4f', gVa); fprintf('   (describing function)\n');
+fprintf('      %-36s', 'Coulomb (stick-slip)'); fprintf('%10.4f', gC); fprintf('   (amplitude dependent)\n');
+
+fig = figure('Visible', 'off', 'Position', [100 100 860 680]);
+theme(fig, 'light');
+tl = tiledlayout(fig, 2, 1, 'TileSpacing', 'compact');
+title(tl, {'Friction in the engaged cart: ym step (top) and ym sine gain X/Y_m vs amplitude (bottom)', ...
+    sprintf('m x'''' + c_0 x'' + (k_0+k_c) x + F_f = k_c y_m;  F_c = %g N (ASSUMED);  TA engaged cart, no friction was measured', Fc7)}, ...
+    'FontSize', 10);
+subtitle(tl, ['Source: ' source_label('MODEL_ASSUMED') ' (ode45; TA preset parameters, Fc ASSUMED)'], 'FontSize', 9);
+ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
+plot(ax, rO.t, mm(rO.x), 'LineWidth', 1.3, 'DisplayName', 'friction OFF');
+plot(ax, rV.t, mm(rV.x), 'LineWidth', 1.3, 'DisplayName', sprintf('equivalent viscous, c_{eq} = %.2f N s/m', rV.c_eq(1)));
+plot(ax, rC.t, mm(rC.x), 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
+tBand = [0 8];
+plot(ax, tBand, mm(Bd.x_ss)*[1 1], 'k--', 'DisplayName', sprintf('x_{ss} = %.3f mm', mm(Bd.x_ss)));
+plot(ax, tBand, mm(Bd.lo)*[1 1], ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.2, 'DisplayName', ...
+    sprintf('Coulomb stick band edges x_{ss} \\pm F_c/(k_0+k_c) = \\pm%.3f mm', mm(Bd.half_width)));
+plot(ax, tBand, mm(Bd.hi)*[1 1], ':', 'Color', [0.4 0.4 0.4], 'LineWidth', 1.2, 'HandleVisibility', 'off');   % same style as the lower edge: one legend entry
+xlim(ax, tBand); xlabel(ax, 't (s)'); ylabel(ax, 'output x (mm), input y_m step 10 mm');
+ylim(ax, [0 15]);                                 % headroom: legend sits top right, clear of the curves
+legend(ax, 'Location', 'northeast');
+title(ax, sprintf('Step: Coulomb stops %.3f mm from x_{ss}, inside the band; viscous and OFF reach x_{ss}', ...
+    abs(mm(rC.x(end) - Bd.x_ss))), 'FontSize', 9);
+ax = nexttile(tl); hold(ax, 'on'); grid(ax, 'on');
+plot(ax, mm(amps([1 end])), gOff*[1 1], 'k--', 'DisplayName', 'friction OFF, closed-form |H|');
+plot(ax, mm(amps), gV, 's-', 'LineWidth', 1.3, 'DisplayName', 'equivalent viscous, FIXED X_{ref} = 3 mm (flat)');
+plot(ax, mm(amps), gVa, 'd--', 'LineWidth', 1.1, 'DisplayName', 'equivalent viscous, automatic X_{ref} = |H| A');
+plot(ax, mm(amps), gC, 'o-', 'LineWidth', 1.6, 'DisplayName', 'Coulomb (stick-slip)');
+xlabel(ax, 'ym sine amplitude A (mm), 1 Hz'); ylabel(ax, 'gain X/Y_m (m/m), input y_m, output x');
+legend(ax, 'Location', 'southeast');
+title(ax, 'Sine: Coulomb gain depends on amplitude; a fixed-X_{ref} viscous damper does not', 'FontSize', 9);
+exportgraphics(fig, fullfile(figDir, 'cp2_friction_step_sine.png'), 'Resolution', 150);
+close(fig);
+fprintf('      -> %s\n', fullfile(figDir, 'cp2_friction_step_sine.png'));
+
+%% Closing summary (S3.10)
+fprintf('\nCheckpoint 2 demo complete (parts 1-7). Figures written to %s:\n', figDir);
+fprintf('      cp2_engaged_step.png, cp2_engaged_sine.png, cp2_caseC_vs_required_step.png, cp2_motor_step.png,\n');
+fprintf('      cp2_motor_frf.png, cp2_motor_to_cart.png, cp2_lab2_partA.png, cp2_lab2_partA_trial2_c_compare.png,\n');
+fprintf('      cp2_friction_step_sine.png\n');
+fprintf('Tables written to %s: cp2_partA_metrics.csv, cp2_delta_k_c.csv\n\n', tabDir);
 
 % =========================================================================
 function headroom(ax, y)

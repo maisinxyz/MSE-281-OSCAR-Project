@@ -28,9 +28,9 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Wed Nov 25 2026 (cloud session). **Branch:** `claude/next-step-xl720y` (pushed). Last commit:
-`S3.6: step_metrics + test, demo_cp2 part 4`. Commit and push every
-step to this branch unless Vince names another; never open a PR unless asked.
+**Last updated:** Wed Nov 25 2026 (cloud session). **Branch: `main`.** On Nov 25 Vince asked to merge `claude/next-step-xl720y`
+into `main` (fast-forward, everything MATLAB-verified, 103/103) and to **work on `main` from now on**: commit and push every step
+directly to `main`; do not create feature branches or PRs unless Vince asks. The old branch is kept on GitHub for history only.
 
 ### 0.1 Status by step
 

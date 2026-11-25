@@ -28,9 +28,13 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Wed Nov 25 2026 (cloud session). **Branch: `main`.** On Nov 25 Vince asked to merge `claude/next-step-xl720y`
-into `main` (fast-forward, everything MATLAB-verified, 103/103) and to **work on `main` from now on**: commit and push every step
-directly to `main`; do not create feature branches or PRs unless Vince asks. The old branch is kept on GitHub for history only.
+**Last updated:** Wed Nov 25 2026, end of day (last cloud session). **From Nov 26 Vince works with Claude Code locally in the
+terminal on his Mac** (`~/Projects/OSCAR Digital Twin`, MATLAB R2026b installed): see **0.7** for how to work there.
+**Branch: `main`.** Commit and push every step directly to `main`; no feature branches or PRs unless Vince asks.
+(The old `claude/next-step-xl720y` branch is merged and kept on GitHub for history only.)
+
+**First thing in a new session:** `git pull`, then do **0.2** (MATLAB run of the last unverified work and the pending figure
+commit). Only then start **0.3 NEXT STEP**.
 
 ### 0.1 Status by step
 
@@ -53,20 +57,33 @@ directly to `main`; do not create feature branches or PRs unless Vince asks. The
 | S4.7 `order_hypothesis` | **written + Octave-checked; needs a MATLAB run** (Sonnet subagent, reviewed) | `analysis/order_hypothesis.m`, `tests/test_order_hypothesis.m` (11) |
 | S4.1–S4.3 FRF theory / sim / sine fit | **done**, MATLAB-verified Nov 25 (167/167) (functions from S3.4; `test_frf` by a Sonnet subagent, reviewed) | `tests/test_frf.m` (13): sim vs theory for all 5 I/O pairs; TA 1–6 Hz refit vs summary 0.115 % / 0.002° |
 | S3.9–S3.10 friction in engaged step/sine + demo_cp2 finish | **done**, MATLAB-verified Nov 25 (167/167; read-outs exact); figure eye check pending (Sonnet subagent, reviewed) | `tests/test_friction_engaged.m` (7), `analysis/friction_stick_band.m`, `analysis/friction_sine_gain.m`, `demo_cp2` part 7 → `cp2_friction_step_sine.png` |
-| S4.6–S4.8, S4.10 → S8 | todo | §0.3 below; plan §8 onward |
+| S4.6, S4.8, S4.10 (`demo_cp3`), then Phases 5–8 | **todo — S4.6 is next** | §0.3 below; plan §9 onward |
 
 Schedule check: the plan had Phase 3 on Wed Nov 25, so we are on time.
 
-### 0.2 Waiting on Vince (MATLAB on the Mac)
+### 0.2 Open items to close first (MATLAB on the Mac)
 
-**Nov 25 (later): `run_all_tests` 167/167 and `demo_cp2` parts 1–7 in MATLAB, every read-out exact (S3.7–S3.9, S4.2–S4.5, S5.1 closed). Pending: eye check + commit of `cp2_lab2_partA*.png`, `cp2_friction_step_sine.png`.** Earlier: **Vince ran `run_all_tests` (91/91 pass) and `demo_cp2` in MATLAB R2026b; every read-out matched.** S3.1–S3.6 closed Nov 25 (MATLAB 103/103). **Vince's project folder is now `~/Projects/OSCAR Digital Twin`** (re-cloned Nov 25: the old `~/Documents/MATLAB/...` copy was in iCloud, which kept creating `… 2` / `… 3` duplicates inside `.git` and broke pull/push; never put the repo back in an iCloud-synced folder). Pending: commit the cp2 figures rendered in the new folder. Commands for future steps:
+State at end of Nov 25: MATLAB `run_all_tests` **167/167** and `demo_cp2` parts 1–7 with every read-out exact. Since then two
+commits are **not yet MATLAB-verified**:
+- `714bc5a` **S4.7 `order_hypothesis`** (+11 tests, Octave-checked only) → `run_all_tests` must now report **178/178**.
+- `beed7d1` friction figure colours (each model one colour in both panels of `cp2_friction_step_sine.png`).
 
-```matlab
-cd '<project folder>'; startup_oscar; run_all_tests    % expect 178/178 (21 test files; + order_hypothesis 11; new since 103: lab2_partA 7, delta_kc 5,
-                                                       %  friction 14, poles_zeros 10, frf 13, pointwise 9, friction_engaged 7)
-demo_cp2                                               % parts 1-7; writes all cp2 PNGs incl. cp2_lab2_partA*.png, cp2_friction_step_sine.png
+Also pending: the cp2 figures rendered on the Mac (`report/figures/cp2_*.png`, `report/tables/cp2_*.csv`) are **not committed yet**.
+Vince eye-checked `cp2_lab2_partA.png`, `cp2_lab2_partA_trial2_c_compare.png`, `cp2_friction_step_sine.png` on Nov 25: all correct
+except the colour mismatch fixed in `beed7d1`.
+
+Do (in a local session Claude can run these itself, see 0.7):
 ```
+git pull
+matlab -batch "startup_oscar; r = run_all_tests; assert(all([r.Passed]))"   % expect 178/178
+matlab -batch "startup_oscar; demo_cp2"                                       % re-renders all cp2 figures
+```
+Eye check `cp2_friction_step_sine.png` (Vince looks; Claude can also open the PNG): Coulomb is **yellow in both panels**,
+automatic-Xref viscous **orange in both**, fixed-Xref viscous **purple squares on a flat line** (0.8285), dashed |H| = 0.98 line on top.
+Then commit: `git add report && git commit -m "cp2 figures (S3.7, S3.9)" && git pull --rebase && git push`.
+Then mark S4.7 "done, MATLAB-verified" in 0.1 and change its AI_LOG rows from "Still to do: run in MATLAB" to "MATLAB run passed <date>".
 
+Reference read-outs (all MATLAB-confirmed Nov 25; use them to spot regressions):
 Expected `demo_cp2` read-outs: step `x(end) ≈ 5.000 mm` (= kc/(k0+kc)·10 mm with kc = k0), sine `max|x| over last 0.5 s ≈ 5.605 mm`.
 Step figure: overshoot to ≈ 8.4 mm, rings, settles at 5 mm by ≈ 1.5 s. Sine figure: short transient, then ±5.6 mm.
 Case C figure (TA settings, exact): Case C PO 72.81 % vs zero-free 70.23 % (dotted line just below the Case C first peak), ζ from PO 0.1005 vs true 0.1118; Case C decays visibly faster than the required model.
@@ -84,11 +101,10 @@ c sweep 10/20/30 picks 20. Eye check `cp2_lab2_partA.png`: TA markers sit on the
 S3.9 (TA cart, Fc 0.05 N ASSUMED): x_ss 5.0000 mm, band ±0.6250 mm; final x OFF 5.0000, eqviscous 5.0000, Coulomb 5.2146 mm (1 stick).
 Gain at 1 Hz, A = 2/5/10 mm: fixed-Xref viscous 0.8285 ×3; automatic-Xref 0.7243/0.9019/0.9495; Coulomb 0.7437/0.9199/0.9551; OFF |H| 0.9796.
 Eye check `cp2_friction_step_sine.png`: top, Coulomb (yellow) freezes flat inside the dotted band above the dashed x_ss, viscous
-settles on x_ss; bottom, blue squares flat, Coulomb and automatic-viscous curves rise toward the dashed |H| line; legends clear of curves.
-**If Vince reports a failure or a wrong figure, fix that first, before the next step.** If he says they passed, update the
-AI_LOG "Still to do" notes to "MATLAB run passed <date>" and mark the steps done in 0.1.
+(orange) settles on x_ss; bottom, purple squares flat, Coulomb (yellow) and automatic-viscous (orange) rise toward the dashed |H| line.
+**If a test fails or a figure is wrong, fix that first, before the next step.**
 
-### 0.3 NEXT STEP: S4.6–S4.8 — `demo_cp3.m` parts 1–2 + S4.7 `order_hypothesis.m` [REQ]
+### 0.3 NEXT STEP: S4.6 + S4.8 — `tests/demo_cp3.m` parts 1–2 (S4.7 `order_hypothesis` is already built) [REQ]
 
 Plan text is in §8 (S4.6, S4.7, S4.8). Building blocks exist: `frf_theory`, `frf_by_simulation`, `frf_from_timeseries`,
 `load_lab2_summary` (XYm summary + raw windows), `poles_zeros`, `pointwise_id` (normalized M, 1−a check, validity by ioType).
@@ -103,12 +119,20 @@ Plan text is in §8 (S4.6, S4.7, S4.8). Building blocks exist: `frf_theory`, `fr
 3. **S4.8 `demo_cp3` part 2**: X/Ym TA (raw 1–6 Hz refit + summary-only 1.25/1.5/1.75) with required and Case C [EXT] theory;
    X/F TA summary (D10) with 1/(ms²+cs+k); pointwise on X/F data (≈ 8.94 / 0.224 everywhere) vs on X/Ym data (drifts: numerator zero);
    X/U row "not available: no PWM data". Separate axes per I/O pair (rule 8). Plus the s-plane plot (S4.4 `poles_zeros`).
-**Verify:** tests under Octave; demo dry-run; figures viewed. Log, commit, then S4.9 [EXT] or Phase 5 (S5.2 friction study).
+   `demo_cp3` also prints `order_hypothesis` (S4.7) for every FRF of S4.1 (hypothesis + evidence + limitations), and saves the
+   s-plane figure `report/figures/cp3_s_plane.png` (poles ×, zeros ○; one marker set per subsystem, labelled; Case C zero at −33.3).
+   Follow `tests/demo_cp2.m` as the template: header listing parts, `figDir`/`tabDir`, `theme(fig,'light')`, `tiledlayout`,
+   `exportgraphics(...,'Resolution',150)`, source labels via `source_label(...)`, local `headroom` helper, closing summary.
+   Data: `load_lab2_summary('XYm')` / `('XF')` (summary rows), raw X/Ym files under `data/lab2/` (see `data/README.md` and
+   `tests/test_frf.m/testTaRawFilesReproduceSummary` for how the raw files are refitted, incl. the 2/3 Hz window ruling).
+**Verify:** run `demo_cp3` in MATLAB; check printed numbers against the plan (8.944 / 0.1118 constant; X/F pointwise ≈ 8.94 / 0.224;
+X/Ym pointwise drifts); look at every figure. Any new analysis function gets a test first. Log, commit `S4.6/S4.8: demo_cp3 …`.
 
-### 0.4 After S4.8
+### 0.4 After S4.8 (remaining order; due Mon Dec 7)
 
 S4.10 finish `demo_cp3` (header, closing summary) → Phase 5: S5.2 friction study (`demo_cp4` part 1), S5.3+ accelerometer and RC
-filter → Phase 6 GUI. S4.9 [EXT] LS identification only if time allows (REQ-first rule).
+filter → Phase 6 GUI (`app/OscarTwinApp.m`, programmatic uifigure; calls models/ and analysis/ only) → Phase 7 validation →
+Phase 8 report. S4.9 [EXT] LS identification and S2.7 [EXT] only if time allows (REQ-first rule). Check §15 schedule/cut order.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 
@@ -119,11 +143,11 @@ filter → Phase 6 GUI. S4.9 [EXT] LS identification only if time allows (REQ-fi
    If verified without MATLAB, write **"Still to do: run in MATLAB"**.
 5. `docs/DESIGN_LOG.md`: any deviation from the plan as "**Sx.y — Ruling:** … — cost if wrong: …".
 6. Update `docs/REQUIREMENTS_TRACE.md` status and tick/annotate `TODO.md`.
-7. Commit as `Sx.y: <summary>` and push to the branch.
+7. Commit as `Sx.y: <summary>` and push to `main` (commit first, then `git pull --rebase`, then `git push`).
 8. **Rewrite this §0**: move the step to its new status in 0.1, set 0.3 to the next step with the same level of detail,
    update 0.2 with anything Vince must run on the Mac.
 
-### 0.6 Verifying without MATLAB (cloud sessions)
+### 0.6 Verifying without MATLAB (cloud sessions only; not needed on the Mac)
 
 Cloud containers have no MATLAB. What worked on Nov 24:
 - `apt-get install -y --no-install-recommends octave` (Octave 8.4, a few minutes). Python + numpy/matplotlib for preview plots.
@@ -136,6 +160,33 @@ Cloud containers have no MATLAB. What worked on Nov 24:
   hand-typed OSCAR 7 values (m 1.3733 kg, k0 970.2 N/m, c0 = 2·0.173·√(m·k0) ≈ 12.63 N·s/m, kc = k0) because Octave has no
   `readtable`, so `identify_oscar7`/Lab 1/Lab 2 loaders cannot run there.
 - Octave results are evidence, not proof: every step checked this way stays "needs a MATLAB run" until Vince runs it.
+
+### 0.7 Working locally on Vince's Mac (from Nov 26) + lessons from Nov 23–25
+
+**Environment.** Repo at `~/Projects/OSCAR Digital Twin` (path has a space: quote it). GitHub `maisinxyz/MSE-281-OSCAR-Project`, branch `main`.
+MATLAB R2026b is installed; Claude can run it headless with `matlab -batch "startup_oscar; <command>"` from the repo root
+(slow to start, ~20–40 s; figures are written with `Visible off` + `exportgraphics`, so batch mode works). Claude can view the
+PNGs it writes with its Read tool, but **Vince still does the final eye check** of every new figure.
+**Do not** move the repo into iCloud-synced folders (`~/Documents`, `~/Desktop` with iCloud Drive): iCloud created `… 2` duplicates
+inside `.git` and broke git on Nov 25. **Never commit** `mse 281 lab info/` (student numbers; git-ignored) and never modify `data/`.
+
+**How the work was done Nov 23–25 (keep doing this).**
+- One plan step at a time, following 0.5. Test first; mutation check; header template; AI_LOG + DESIGN_LOG; commit `Sx.y: …`.
+- Vince asked (Nov 25) to use **subagents** to speed things up: Sonnet for larger steps, Haiku for small ones. Subagents only write
+  the files of their step and **never commit**; the lead session reviews the diff, re-runs the tests, writes AI_LOG (naming the
+  model that wrote each file) and DESIGN_LOG rulings, then commits. Do not commit while a subagent is still writing (half-done code
+  on `main` breaks `run_all_tests` for Vince).
+- Results that only ran in Octave are marked "needs a MATLAB run" until MATLAB passes; with local MATLAB, run it before committing.
+- When giving Vince commands: keep **terminal** (git) and **MATLAB** commands in separate blocks (pasting `%` comments into zsh failed).
+- Git order that works: commit → `git pull --rebase` → `git push` (pushing before pulling was rejected twice).
+- Eye-check feedback so far was about layout (legends covering curves → `headroom`/fixed ylim; long subtitles; colours must
+  mean the same model in every panel). Pin colours explicitly when one figure has several panels.
+
+**Where the context lives.** `CLAUDE.md` (rules), this §0 (state + next step), §8–§9 (step specs), `docs/AI_LOG.md` (what AI wrote,
+how it was checked, per file), `docs/DESIGN_LOG.md` (every ruling/deviation with "cost if wrong"), `docs/PHYSICS_NOTES.md`,
+`data/README.md`, `TODO.md`, `PAPER_WORK_TODO.md`/`TEAM_TODO.md` (group mates' derivations). Key rulings to know: D8 motor τ, K
+ASSUMED; D9 OSCAR 7 c0 already contains friction (friction ON only on the TA cart, Fc ASSUMED 0.05 N); kc for OSCAR 7 ASSUMED = k0;
+Lab 2 data is the TA simulation, not hardware; X/U is never available (no PWM data).
 
 ---
 

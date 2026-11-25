@@ -9,7 +9,7 @@ solution → response → identification → validation, using the group's own L
 
 This replaces an earlier website attempt (`old-web-repo/`, reference only). **No Simulink, no website, no 3D/Blender.**
 
-**Starting a session / "do the next step": read `IMPLEMENTATION_PLAN.md` §0 (Session handoff) first. It says what is done, what Vince must still run in MATLAB, and the exact next step.** **The step-by-step plan is `IMPLEMENTATION_PLAN.md`. Group mates' derivation tasks are in `PAPER_WORK_TODO.md`** (Vince writes the code). Confirmed facts: **OSCAR 7**. The **TA simulator data is the
+**Starting a session / "do the next step": `git pull`, then read `IMPLEMENTATION_PLAN.md` §0 (Session handoff) first; §0.7 explains how to work on Vince's Mac (local MATLAB via `matlab -batch`, subagent workflow, git order, lessons learned). It says what is done, what Vince must still run in MATLAB, and the exact next step.** **The step-by-step plan is `IMPLEMENTATION_PLAN.md`. Group mates' derivation tasks are in `PAPER_WORK_TODO.md`** (Vince writes the code). Confirmed facts: **OSCAR 7**. The **TA simulator data is the
 intended Lab 2 dataset** (X/U is replaced by simulated X/Yₘ). No Lab 1 time series exists. Per-disk mass is irrelevant.
 
 Authoritative sources, in priority order:

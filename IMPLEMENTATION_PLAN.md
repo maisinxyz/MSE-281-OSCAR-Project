@@ -49,51 +49,53 @@ verified in real MATLAB in-session; Octave (§0.6) is only for cloud sessions. V
 | S4.9 [EXT] LS identification | todo, only after all [REQ] (REQ-first rule) | plan §9 |
 | S5.2 friction study `demo_cp4` part 1 | **done**, MATLAB-verified Nov 25 (182/182) (Sonnet subagent, reviewed); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp4.m` part 1, `report/figures/cp4_friction_*.png` (4), `report/tables/cp4_friction_peaks.csv` |
 | S5.3–S5.6 sensor, RC, full-twin and reading-only tests | **done**, MATLAB-verified Nov 25 (195/195) (Haiku + Sonnet subagents, reviewed; 3 mutation checks caught) | `tests/test_sensors.m` (7), `tests/test_full_model.m` (6) |
-| S5.7 → S8 | todo | §0.3 below; plan §10 onward |
+| S5.7 + S5.8 sensor/filter study, `demo_cp4` finished | **done**, MATLAB-verified Nov 25 (195/195) (Sonnet subagent, reviewed); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp4.m` part 2 + summary, `report/figures/cp4_sensor_*.png` (3), `report/tables/cp4_sensor_tradeoff.csv` |
+| **Phase 5 / CP4 models + studies** | **complete** (S5.1–S5.8) | |
+| S6.1 → S8 | todo | §0.3 below; plan §11 onward |
 
-Schedule check: the plan had Phase 4 on Thu–Fri Nov 26–27 and Phase 5 on Sat–Sun Nov 28–29; CP3 is done and CP4 started on Wed Nov 25, so we are ~2 days ahead.
+Schedule check: Phases 4 and 5 (planned Nov 26–29) were finished on Wed Nov 25, so we are ~4 days ahead; the GUI (planned Nov 30) can start now.
 
 ### 0.2 Waiting on Vince (MATLAB on the Mac)
 
-Nothing has to be re-run: Claude ran `run_all_tests` (195/195), `demo_cp3` and `demo_cp4` in MATLAB R2026b batch mode on Nov 25.
-cp3 figures: eye-checked by Vince Nov 25 (all good). **Eye check only:** open the four `report/figures/cp4_friction_*.png`:
-- `cp4_friction_decay.png` (2×2; rows x0 = 250 / 100 mm): left time traces; right peak vs peak number. Coulomb (orange) is a straight
-  line dropping 40 mm per peak and stops; viscous (blue, c = 1) is a geometric curve (ratio 0.641); mixed (purple) drops fastest and sticks early.
-- `cp4_friction_phase_plane.png`: left viscous smooth spiral into the origin; right Coulomb arcs, grey stick band ±10 mm, ends stuck at +10 mm.
-- `cp4_friction_zeta_vs_amplitude.png`: apparent ζ flat at 0.0707 for viscous; Coulomb rises from 0.028 (250 mm) to 0.248 (50 mm); mixed in between.
-- `cp4_friction_lab1_overlay.png`: peak/first-peak vs number; REAL OSCAR 7 1200 g medium runs in black (B2, D1: 2 peaks; D2: 3 peaks),
-  clipped small-spring runs as grey ×; lecture curves labelled "not OSCAR". Printed verdict: "not reliably identifiable: too few peaks
-  (≤ 3 per run, 4 needed)"; D2's successive ratio falls 0.495 → 0.439 (Coulomb direction, not proof).
+Nothing has to be re-run: Claude ran `run_all_tests` (195/195) and `demo_cp3`/`demo_cp4` in MATLAB R2026b batch mode on Nov 25.
+cp3 figures: eye-checked by Vince Nov 25. **Eye check pending: the seven cp4 figures.**
+- `cp4_friction_decay.png`: right panels: Coulomb (orange) a straight line dropping 40 mm per peak; viscous (blue) a geometric curve; mixed (purple) stops first.
+- `cp4_friction_phase_plane.png`: viscous smooth spiral into the origin; Coulomb arcs ending stuck at the edge of the grey ±10 mm band.
+- `cp4_friction_zeta_vs_amplitude.png`: viscous flat 0.0707; Coulomb rises 0.028 → 0.248 as the amplitude falls.
+- `cp4_friction_lab1_overlay.png`: REAL OSCAR 7 runs black (2–3 peaks), clipped runs grey ×, lecture curves "not OSCAR"; verdict "not reliably identifiable: too few peaks".
+- `cp4_sensor_time.png` (4 rows ζa 0.02/0.7 × R 1e4/1e5, right column 50 ms zoom): ζa 0.02 → â rings at 127 Hz around the black ẍ step (0.4 m/s²);
+  ζa 0.7 → no ringing; blue vf smooth but delayed, much slower for R 1e5.
+- `cp4_sensor_reading_only.png`: top-left three cart traces exactly on top of each other (diff 3e-12); top-right â at ωa 800 vs 300 (different ringing);
+  bottom-left vf for two R; bottom-right friction Fc 0.05 N clearly changes the cart (control).
+- `cp4_sensor_frf.png`: three columns Â/Ẍ, Vf/Va, Vf/Ẍ; orange sim markers on the blue theory lines; Â/Ẍ peak 25 at 127 Hz, Vf/Va −3 dB/−45° at 15.9 Hz.
 **If Vince reports a wrong figure, fix that first.**
 
 ```matlab
 cd '~/Projects/OSCAR Digital Twin'; startup_oscar; run_all_tests   % expect 195/195 (24 test files)
-demo_cp4                                                            % part 1: writes cp4_friction_*.png, cp4_friction_peaks.csv
+demo_cp4                                                            % parts 1-2 + summary: cp4_*.png, cp4_*.csv
 ```
 
-### 0.3 NEXT STEP: S5.7 + S5.8 sensor/filter study — `demo_cp4` part 2 [REQ]
+### 0.3 NEXT STEP: Phase 6 GUI — S6.1 skeleton + S6.2 animation and Free MSD run [REQ]
 
-Plan §10 S5.7. The models and their tests are done (S5.3–S5.6); this step makes the **figures and numbers** for the report/demo.
-Add part 2 to `tests/demo_cp4.m` (keep part 1 untouched), TA engaged preset unless stated, all runs via `oscar_simulate` subsystem `'full'`:
-1. **Time domain:** true ẍ (from the cart), â and vf for a 10 mm yₘ step: ζa = 0.02 rings at ωa (≈ 127 Hz) on top of â; the RC (fc 15.9 Hz)
-   removes the ringing but delays the signal. Repeat for ζa = 0.7 and for two RC values (e.g. R 1e4 and 1e5 Ω). Zoom panel on the first 50 ms.
-2. **"Changes the reading only" figure (S5.6):** ωa 800 → 300 (and R ×10): cart x overlaid (identical; print max difference, ≈ 1e-10 of max|x|),
-   â/vf visibly different. Plus the control: Fc 0 → 0.05 N moves the cart. Reuse the numbers `test_full_model` checks.
-3. **Frequency domain:** |·| and phase of Â/Ẍ, Vf/Va, Vf/Ẍ (`frf_theory` lines + `frf_by_simulation` markers at a few frequencies);
-   separate axes per I/O pair (rule 8). Use `poles_zeros(p,'accel')`/`('rc')` for the caption.
-4. **Trade-off numbers (printed + small CSV `report/tables/cp4_sensor_tradeoff.csv`):** RC phase lag in ms at the cart frequency
-   (TA ≈ 1.42 Hz, OSCAR 7 ≈ 4.2 Hz) and attenuation at 50 Hz, for 2–3 RC values; lower fc → more attenuation, more lag.
-5. Optional (only if quick): TA raw file's true ẍ column vs the model ẍ (validates computing ẍ inside the RHS). [EXT] Lab 3 RC sweep is not part of this step.
-Labels: sensor/RC values are ILLUSTRATIVE (simulated sensor, not MPU-6050 settings); sens.g ASSUMED. Figures `report/figures/cp4_sensor_*.png`.
-S5.8: finish `demo_cp4` header (parts list) and a closing summary like demo_cp3's. A Sonnet subagent can draft part 2; the lead reviews,
-runs it in MATLAB and views every figure.
-**Verify:** `run_all_tests` (195/195) + `demo_cp4` in MATLAB batch; figures viewed. Log, trace, TODO, commit, push, rewrite §0.
+Plan §11 (read 11.1–11.3 fully). Programmatic `uifigure`, `app/OscarTwinApp.m` (classdef < handle), `uigridlayout` everywhere,
+title "OSCAR 7 Digital Twin — MSE 281". **The app only calls models/ and analysis/** (CLAUDE.md rule 5: no `ode45`, no equations,
+no identification logic inside the app file; a grep for `ode45`, `/m`, `sqrt(k` must find nothing).
+1. **S6.1 skeleton:** figure, 6 tabs (Digital Twin, Time Response, Frequency Response, s-Plane, System Identification, Experimental Data),
+   grid layouts and all components of §11.1, no callbacks yet. Verify: opens and resizes.
+2. **S6.2:** `app/draw_oscar.m` (drawing helper only: wall | k0 spring | cart | kc spring | motor/crank; engaged switch hides kc and motor
+   link; visual amplitude scale shown), Run/Stop/Reset for Free MSD via `oscar_params` → `make_input` → `oscar_simulate`, animation loop
+   decimated to ~30 fps with `drawnow limitrate`, digital readouts (x mm, ẋ mm/s, ẍ, â, vf, t). Verify: the x(t) curve equals `demo_cp1`'s.
+**Display caveat:** `uifigure` may not open under `matlab -batch` (no display). Test what can be tested headless (construct with
+`Visible off` if it works; otherwise Vince opens it from the MATLAB desktop). Check `startup_oscar` adds `app/` once the folder exists.
+Subagents: a Sonnet subagent can draft S6.1 (layout is mechanical); the lead writes/reviews the callback wiring. Ask Vince to open the
+app and click Run before marking S6.2 done.
+**Verify:** `run_all_tests` still 195/195; app opens (Vince); Free MSD run matches demo_cp1. Log, trace, TODO, commit, push, rewrite §0.
 
-### 0.4 After S5.8
+### 0.4 After S6.2
 
-Phase 6 GUI (plan §11): `app/OscarTwinApp.m`, programmatic uifigure; calls models/ and analysis/ only. Due to start Mon Nov 30; we are
-~2–3 days ahead, so it can start Nov 26–27. Then Phase 7 validation (S7.x, `analysis/validation.m`, §9 parameter table) and Phase 8 report.
-S4.9 / S2.7 [EXT] only after all [REQ] work.
+S6.3 all inputs/subsystems/parameter fields/friction controls → S6.4 Time Response tab → S6.5 FRF tab with click readout → S6.6 s-plane →
+S6.7 System Identification + §9 table → S6.8 import/export → S6.9 `tests/smoke_app.m` → S6.10 manual click-through.
+Then Phase 7 validation (S7.1–S7.5) and Phase 8 report/demo/submission (S8.1–S8.4). S4.9 / S2.7 [EXT] only after all [REQ] work.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 

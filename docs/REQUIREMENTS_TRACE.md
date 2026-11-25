@@ -46,8 +46,8 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 | Friction ON/OFF + magnitude, equivalent viscous | S5.1 | todo |
 | Decay, step behaviour, input amplitude | S5.2, S3.9 | done (MATLAB-verified 2026-11-25; `tests/demo_cp4.m` part 1 → `cp4_friction_decay.png`, `cp4_friction_zeta_vs_amplitude.png`; step = S3.9 `cp2_friction_step_sine.png`) |
 | Accelerometer and RC integrated as states | S5.3–S5.5 | done (MATLAB-verified 2026-11-25; `tests/test_sensors.m` 7, `tests/test_full_model.m` 6) |
-| Reading-only vs real-motion demonstrations | S5.6 | test done (MATLAB-verified 2026-11-25, `tests/test_full_model.m`: wa 800→300 and R×10 move the cart < 1.5e-10 of max|x| while â/vf change 81 %/76 %; Fc change moves the cart); figure todo (S5.7 `demo_cp4` part 2) |
-| Time + frequency comparison, attenuation vs lag | S5.7 | todo |
+| Reading-only vs real-motion demonstrations | S5.6 | done (MATLAB-verified 2026-11-25; test `tests/test_full_model.m`; figure `cp4_sensor_reading_only.png` from `demo_cp4` part 2: ωa 800→300 and R×10 move the cart ≤ 3e-12 of peak x, â/vf change 82 %/76 %; Fc 0→0.05 N moves the cart 33 %) |
+| Time + frequency comparison, attenuation vs lag | S5.7 | done (MATLAB-verified 2026-11-25; `tests/demo_cp4.m` part 2 → `cp4_sensor_time.png`, `cp4_sensor_frf.png`, `report/tables/cp4_sensor_tradeoff.csv`: RC 1e4/3e4/1e5 Ω → lag 10.0/29.3/81.6 ms at 1.42 Hz, 50 Hz gain −10.4/−19.5/−30.0 dB) |
 | Viscous vs Coulomb vs mixed decay, peak-vs-number and phase-plane plots (lecture) | S5.2 | done (MATLAB-verified 2026-11-25; `cp4_friction_decay.png`, `cp4_friction_phase_plane.png`, `cp4_friction_lab1_overlay.png`, `report/tables/cp4_friction_peaks.csv`) |
 | [EXT] Coulomb with sticking / smooth tanh | S5.1 | todo |
 

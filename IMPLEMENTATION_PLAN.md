@@ -28,11 +28,13 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Wed Nov 25 2026 (local session on Vince's Mac). **Branch: `main`.** Work on `main`: commit and push every step
-directly to `main`; no feature branches or PRs unless Vince asks.
-**Start of every session:** `git pull`, then read this §0 and **0.7** (how to work on the Mac). **MATLAB runs locally now:** `/Applications/MATLAB_R2026b.app/bin/matlab -batch "startup_oscar; run_all_tests"` from the repo root
-works from Claude's shell (the MATLAB MCP tool reported "no valid MATLAB environments"; batch mode is the fallback). So steps are
-verified in real MATLAB in-session; Octave (§0.6) is only for cloud sessions. Vince asked (Nov 25) to use Sonnet/Haiku subagents where useful.
+**Last updated:** Wed Nov 25 2026, late (local session on Vince's Mac, stopped because Vince had to turn the computer off).
+**Branch: `main`.** Commit and push every step directly to `main`; no feature branches or PRs unless Vince asks.
+**Start of every session:** `git pull`, read this §0 (0.1–0.4), **0.7** (how to work on the Mac) and **0.8** (subagent playbook).
+**MATLAB runs locally:** `/Applications/MATLAB_R2026b.app/bin/matlab -batch "startup_oscar; run_all_tests"` from the repo root
+(the MATLAB MCP tool reports "no valid MATLAB environments"; batch mode is the way). **`uifigure` works in batch mode** when built
+with `'Visible','off'`, and `exportapp(fig, file.png)` takes a screenshot Claude can view with Read — so GUI tabs can be built,
+tested and looked at headlessly. Vince still opens the app once per milestone to see the animation and click around.
 
 ### 0.1 Status by step
 
@@ -51,51 +53,64 @@ verified in real MATLAB in-session; Octave (§0.6) is only for cloud sessions. V
 | S5.3–S5.6 sensor, RC, full-twin and reading-only tests | **done**, MATLAB-verified Nov 25 (195/195) (Haiku + Sonnet subagents, reviewed; 3 mutation checks caught) | `tests/test_sensors.m` (7), `tests/test_full_model.m` (6) |
 | S5.7 + S5.8 sensor/filter study, `demo_cp4` finished | **done**, MATLAB-verified Nov 25 (195/195) (Sonnet subagent, reviewed); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp4.m` part 2 + summary, `report/figures/cp4_sensor_*.png` (3), `report/tables/cp4_sensor_tradeoff.csv` |
 | **Phase 5 / CP4 models + studies** | **complete** (S5.1–S5.8) | |
-| S6.1 → S8 | todo | §0.3 below; plan §11 onward |
+| S6.1–S6.3 GUI core (`OscarTwinApp` + Digital Twin tab + `draw_oscar`) | **done**, MATLAB-verified Nov 25 (`test_app_core` 7/7, headless); committed `cc56997`; **Vince has not opened it yet** | `app/OscarTwinApp.m`, `app/draw_oscar.m`, `tests/test_app_core.m` |
+| S6.4–S6.8 tabs 2–6 | **drafted by 5 parallel subagents, stopped mid-work, UNREVIEWED**, parked in `wip/gui_tabs/` (not on the path) | `wip/gui_tabs/README.md` (state of each draft) |
+| S6.9 → S8 | todo | §0.3 below; plan §11 onward |
 
 Schedule check: Phases 4 and 5 (planned Nov 26–29) were finished on Wed Nov 25, so we are ~4 days ahead; the GUI (planned Nov 30) can start now.
 
-### 0.2 Waiting on Vince (MATLAB on the Mac)
+### 0.2 Waiting on Vince
 
-Nothing has to be re-run: Claude ran `run_all_tests` (195/195) and `demo_cp3`/`demo_cp4` in MATLAB R2026b batch mode on Nov 25.
-cp3 figures: eye-checked by Vince Nov 25. **Eye check pending: the seven cp4 figures.**
-- `cp4_friction_decay.png`: right panels: Coulomb (orange) a straight line dropping 40 mm per peak; viscous (blue) a geometric curve; mixed (purple) stops first.
-- `cp4_friction_phase_plane.png`: viscous smooth spiral into the origin; Coulomb arcs ending stuck at the edge of the grey ±10 mm band.
-- `cp4_friction_zeta_vs_amplitude.png`: viscous flat 0.0707; Coulomb rises 0.028 → 0.248 as the amplitude falls.
-- `cp4_friction_lab1_overlay.png`: REAL OSCAR 7 runs black (2–3 peaks), clipped runs grey ×, lecture curves "not OSCAR"; verdict "not reliably identifiable: too few peaks".
-- `cp4_sensor_time.png` (4 rows ζa 0.02/0.7 × R 1e4/1e5, right column 50 ms zoom): ζa 0.02 → â rings at 127 Hz around the black ẍ step (0.4 m/s²);
-  ζa 0.7 → no ringing; blue vf smooth but delayed, much slower for R 1e5.
-- `cp4_sensor_reading_only.png`: top-left three cart traces exactly on top of each other (diff 3e-12); top-right â at ωa 800 vs 300 (different ringing);
-  bottom-left vf for two R; bottom-right friction Fc 0.05 N clearly changes the cart (control).
-- `cp4_sensor_frf.png`: three columns Â/Ẍ, Vf/Va, Vf/Ẍ; orange sim markers on the blue theory lines; Â/Ẍ peak 25 at 127 Hz, Vf/Va −3 dB/−45° at 15.9 Hz.
-**If Vince reports a wrong figure, fix that first.**
+1. **Open the app once** (MATLAB desktop): `cd '~/Projects/OSCAR Digital Twin'; startup_oscar; app = OscarTwinApp;`
+   Try: Damping demos → "Underdamped" (cart animates, readouts change, trace on the right); Preset `ta_engaged_required`, Motor/cable
+   = Engaged, Input "Step ym", Run (cart steps toward 5 mm and rings); Subsystem "Full twin", Run (â and vf readouts fill in).
+   Tabs 2–6 show a placeholder line ("This tab is built in plan step S6.x") — expected until the drafts in `wip/gui_tabs/` are reviewed.
+   Report anything that looks wrong (layout, animation speed, a control that errors).
+2. **Eye check the seven cp4 figures** (still pending): `report/figures/cp4_friction_*.png` (4) and `cp4_sensor_*.png` (3); what each
+   should show is listed in the previous §0.2 text kept in git history (`git show 3dc493e:IMPLEMENTATION_PLAN.md`, §0.2) and in short:
+   friction decay straight (Coulomb) vs curved (viscous); phase-plane Coulomb ends stuck at the ±10 mm band; apparent ζ flat for viscous,
+   rising for Coulomb; Lab 1 overlay verdict "not reliably identifiable: too few peaks"; sensor time plots ring only for ζa = 0.02;
+   reading-only cart traces identical; FRF markers on the lines.
+3. `run_all_tests` expected **202/202** (25 test files: 195 + `test_app_core` 7). **Not yet confirmed in one full run:** the last full run was
+   still going when the session stopped (it was slower than usual, > 8 min). First thing next session: run it and note the time; if it is
+   very slow, check for orphaned MATLAB batch processes (`pgrep -fl MATLAB`). The `wip/` drafts are not counted.
 
-```matlab
-cd '~/Projects/OSCAR Digital Twin'; startup_oscar; run_all_tests   % expect 195/195 (24 test files)
-demo_cp4                                                            % parts 1-2 + summary: cp4_*.png, cp4_*.csv
-```
+### 0.3 NEXT STEP: review and land GUI tabs 2–6 from `wip/gui_tabs/` (S6.4–S6.8), then S6.9 smoke test [REQ]
 
-### 0.3 NEXT STEP: Phase 6 GUI — S6.1 skeleton + S6.2 animation and Free MSD run [REQ]
+State: five subagents were drafting the tab plug-ins in parallel and were **stopped mid-work** (see `wip/gui_tabs/README.md` for each
+draft's last state). The core app defines the plug-in contract (header of `app/OscarTwinApp.m`):
+`api = tab_<name>(app, parentTab)` builds into the uitab and returns a struct with `api.update` (no-arg function handle), called by
+`app.refreshTabs()` after every Run / Reset / Hold / addData. A missing or crashing plug-in shows a placeholder (the app still opens).
+Public app state: `app.p, app.in, app.res, app.opts, app.subsystem, app.held, app.data, app.presetName, app.lastError`;
+methods `run, stop, reset, holdCurrent, clearHeld, addData(ds), setStatus(msg), refreshTabs, buildParams`.
+**Dataset contract** (`app.data{i}`, made by the Data tab, read by the Time tab and by the Digital Twin's "Imported array" input):
+`name, label (source_label), t_s, x_m, input (SI), input_signal ('ym'|'F'|'u'|'xdd'|'va'|''), units (original), file, io, config,
+rows, notes, kind ('timeseries'|'peaks'|'frf_summary')`.
 
-Plan §11 (read 11.1–11.3 fully). Programmatic `uifigure`, `app/OscarTwinApp.m` (classdef < handle), `uigridlayout` everywhere,
-title "OSCAR 7 Digital Twin — MSE 281". **The app only calls models/ and analysis/** (CLAUDE.md rule 5: no `ode45`, no equations,
-no identification logic inside the app file; a grep for `ode45`, `/m`, `sqrt(k` must find nothing).
-1. **S6.1 skeleton:** figure, 6 tabs (Digital Twin, Time Response, Frequency Response, s-Plane, System Identification, Experimental Data),
-   grid layouts and all components of §11.1, no callbacks yet. Verify: opens and resizes.
-2. **S6.2:** `app/draw_oscar.m` (drawing helper only: wall | k0 spring | cart | kc spring | motor/crank; engaged switch hides kc and motor
-   link; visual amplitude scale shown), Run/Stop/Reset for Free MSD via `oscar_params` → `make_input` → `oscar_simulate`, animation loop
-   decimated to ~30 fps with `drawnow limitrate`, digital readouts (x mm, ẋ mm/s, ẍ, â, vf, t). Verify: the x(t) curve equals `demo_cp1`'s.
-**Display caveat:** `uifigure` may not open under `matlab -batch` (no display). Test what can be tested headless (construct with
-`Visible off` if it works; otherwise Vince opens it from the MATLAB desktop). Check `startup_oscar` adds `app/` once the folder exists.
-Subagents: a Sonnet subagent can draft S6.1 (layout is mechanical); the lead writes/reviews the callback wiring. Ask Vince to open the
-app and click Run before marking S6.2 done.
-**Verify:** `run_all_tests` still 195/195; app opens (Vince); Free MSD run matches demo_cp1. Log, trace, TODO, commit, push, rewrite §0.
+Order (each one: move in, test, review, screenshot, commit — **one commit per tab**, never all at once):
+1. **s-Plane** (`tab_splane`, Haiku draft, simplest) → 2. **System Identification** (`tab_ident`, reported 10/10 passing) →
+3. **Frequency Response** (`tab_frf`; S6.5 verify: click at ωn on the normalized prototype gives φ = −90°, ζ = 1/(2M)) →
+4. **Experimental Data** (`tab_data`; must produce the dataset contract; exports must never write into `data/`) →
+5. **Time Response** (`tab_time`; was failing one test; depends on the Data tab's datasets).
+For each: `git mv wip/gui_tabs/tab_X.m app/ && git mv wip/gui_tabs/test_tab_X.m tests/`, run its test, then review per §0.8
+"Reviewing subagent output". If a draft is broken beyond a quick fix, re-dispatch it with the brief template in §0.8 (the drafts
+can be given to the new subagent as a starting point). The two independent ones (s-Plane, Ident, FRF) can be fixed by parallel
+subagents; Data and Time touch the same contract, so do Data before Time.
+6. **S6.9** `tests/smoke_app.m` → actually make it a `tests/test_app_smoke.m` (headless works): build hidden, run every subsystem ×
+   input, select an FRF point, load every dataset, export to a temp folder, close; assert GUI numbers equal the demo scripts' numbers
+   (e.g. TA X/F pointwise 8.944 / 0.2236; Case C poles −1 ± 8.888j; engaged step x(end) 5.000 mm).
+7. **S6.10** manual click-through with Vince (10 min checklist in plan §11.3), ticked in `docs/REQUIREMENTS_TRACE.md`.
+Also still open in the core: AI_LOG rows for `app/OscarTwinApp.m`, `app/draw_oscar.m`, `tests/test_app_core.m` are written (see AI_LOG);
+DESIGN_LOG ruling "numeric fields with Limits instead of slider+field pairs" is recorded.
+**Verify:** `run_all_tests` all green after every tab; `exportapp` screenshot of each tab viewed; Vince opens the app at the end of S6.8.
 
-### 0.4 After S6.2
+### 0.4 After the GUI
 
-S6.3 all inputs/subsystems/parameter fields/friction controls → S6.4 Time Response tab → S6.5 FRF tab with click readout → S6.6 s-plane →
-S6.7 System Identification + §9 table → S6.8 import/export → S6.9 `tests/smoke_app.m` → S6.10 manual click-through.
-Then Phase 7 validation (S7.1–S7.5) and Phase 8 report/demo/submission (S8.1–S8.4). S4.9 / S2.7 [EXT] only after all [REQ] work.
+Phase 7 validation (plan §12: S7.1 `analysis/validation_table.m` = the handout §9 parameter table with "not reliably identifiable"
+cells; S7.2 adjust on one dataset / evaluate on another; S7.3 ≥ 2 discrepancies explained; S7.4 final figures/tables; S7.5 cross-check),
+then Phase 8 (S8.1 hand-vs-program check, S8.2 group report with Vince's figures, S8.2b short validation report, S8.3 demo script,
+S8.4 submission Mon Dec 7). The Ident tab's §9 table and the Data tab's "§9 CSV" export switch on once S7.1 exists.
+Schedule: GUI was planned Nov 30 – Dec 2; we are ~4 days ahead. S4.9 / S2.7 [EXT] only after all [REQ] work.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 
@@ -151,6 +166,55 @@ how it was checked, per file), `docs/DESIGN_LOG.md` (every ruling/deviation with
 ASSUMED; D9 OSCAR 7 c0 already contains friction (friction ON only on the TA cart, Fc ASSUMED 0.05 N); kc for OSCAR 7 ASSUMED = k0;
 Lab 2 data is the TA simulation, not hardware; X/U is never available (no PWM data).
 
+
+### 0.8 Subagent playbook (how the Nov 25 session ran; reuse it)
+
+**Roles.** The *lead* session (the one Vince talks to, Opus) owns the plan, the architecture, every review, MATLAB verification,
+the logs, `IMPLEMENTATION_PLAN.md` §0 and all git commits. *Subagents* (Agent tool) write files for one well-bounded step:
+**Sonnet** for larger pieces (demo scripts, GUI tabs, multi-test files), **Haiku** for small/mechanical ones (one test file,
+bookkeeping docs). Vince asked for Sonnet + Haiku subagents (Nov 25).
+
+**When to use one.** A step whose output is one or two new files with a clear contract (a demo part, a test file, a GUI tab
+plug-in, doc bookkeeping). Not for: architecture/shared core files (`OscarTwinApp.m`, `oscar_simulate.m`, presets), §0 rewrites,
+or anything that needs the conversation's context to judge. Run independent subagents **in parallel** (one message, several Agent
+calls, `run_in_background: true`); dependent ones in sequence.
+
+**Brief template** (every brief so far followed this; copy and fill):
+1. *Context line:* "MATLAB R2026b project at /Users/vincee_ong/Projects/OSCAR Digital Twin (MSE 281 OSCAR digital twin), plan step Sx.y."
+2. *Write scope:* exactly which files it may create/edit; "Do NOT edit any other file (never models/, analysis/, data/, or other
+   agents' files — others run in parallel); do not commit or touch git; if something is missing, STOP and report instead of editing
+   outside scope." (Parallel agents must never run mutation checks on shared model files: the lead does those afterwards.)
+3. *Read first:* `CLAUDE.md` (name the rules that matter: ode45 only via `oscar_simulate`; no equations in app/demo; `source_label`
+   on every plot; rule 7 "not reliably identifiable"; rule 8 never mix X/F, X/Ym, X/U), the plan section, the style template file
+   (`tests/demo_cp3.m`, `tests/test_frf.m`, `tests/test_app_core.m`), and the exact analysis functions to call.
+4. *Spec:* numbered items with the expected numbers where known (lets the lead check quickly).
+5. *Verify commands:* `cd "<repo>" && /Applications/MATLAB_R2026b.app/bin/matlab -batch "startup_oscar; r = runtests('tests/test_X.m'); disp(table(r))"`,
+   then `r = run_all_tests; fprintf('PASS %d / %d\n', nnz([r.Passed]), numel(r))`; figures/screenshots to the session scratchpad
+   (`exportgraphics` for figures, `exportapp(app.UIFigure, file)` for the GUI, built with `OscarTwinApp('Visible','off')`), and
+   "view every PNG with Read and fix layout (legends over data, clipped labels)".
+6. *Reply format:* files written; key printed numbers; what each figure shows; rulings each with "cost if wrong"; what was not done.
+
+**Reviewing subagent output (lead, every time).**
+- `git status` / `git diff`: only the allowed files changed; revert byte-only PNG re-renders (`git checkout -- report/figures/x.png`).
+- Read the code for rule violations (grep `ode45`, `log(`, `sqrt(` in demos/app; source labels; units in labels; I/O pairs named).
+- Hand-check 1–2 key numbers (e.g. RC lag = atan(ωRC)/ω, Coulomb drop 4Fc/k).
+- View every new figure/screenshot yourself; fix small layout issues directly (e.g. legend into `DisplayName`, tighter `ylim`).
+- **Mutation checks** (lead only, after parallel agents are done): break the model briefly (e.g. ζa ×1.01, RC τ ×1.01, sensor fed
+  back into the cart), confirm the new tests fail, restore with `git checkout -- models/...`, confirm `git status models/` is clean.
+- Run `run_all_tests` in MATLAB batch yourself before committing.
+- Log: `docs/AI_LOG.md` row per file (date · file · what AI generated, naming the model · how checked · blank human column);
+  `docs/DESIGN_LOG.md` for every ruling the subagent reported ("Sx.y — Rulings (<model> subagent, reviewed): … — cost if wrong: …");
+  `docs/REQUIREMENTS_TRACE.md`, `TODO.md`. Bookkeeping across these four files can itself go to a Haiku subagent (it did on Nov 25),
+  but the lead writes §0.
+- Commit `Sx.y: <summary>` with the attribution line, `git pull --rebase`, `git push`. Never commit while a subagent is still writing.
+
+**Stopping mid-work** (as on Nov 25): `TaskStop` each agent, `pkill -f "MATLAB_R2026b.app.*-batch"` for orphaned batch MATLABs,
+move unreviewed files somewhere neither the path nor `run_all_tests` sees (`wip/`), commit them there with a README describing each
+draft's last state, and rewrite §0 so the next session can resume.
+
+**Lessons so far.** Subagents reliably follow a numbered spec with target numbers; they over-reach on scope unless the write scope is
+explicit (one marked the s-plane trace row done unasked: harmless, but check); BSD `sed` on macOS trips them (prefer Python or Edit);
+parallel MATLAB batch runs work but each takes ~30 s to start; a Haiku agent finished a 7-test file in ~6 min, Sonnet a demo part in ~5–10 min.
 ---
 
 ## Contents

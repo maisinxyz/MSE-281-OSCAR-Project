@@ -71,9 +71,8 @@ Schedule check: Phases 4 and 5 (planned Nov 26–29) were finished on Wed Nov 25
    friction decay straight (Coulomb) vs curved (viscous); phase-plane Coulomb ends stuck at the ±10 mm band; apparent ζ flat for viscous,
    rising for Coulomb; Lab 1 overlay verdict "not reliably identifiable: too few peaks"; sensor time plots ring only for ζa = 0.02;
    reading-only cart traces identical; FRF markers on the lines.
-3. `run_all_tests` expected **202/202** (25 test files: 195 + `test_app_core` 7). **Not yet confirmed in one full run:** the last full run was
-   still going when the session stopped (it was slower than usual, > 8 min). First thing next session: run it and note the time; if it is
-   very slow, check for orphaned MATLAB batch processes (`pgrep -fl MATLAB`). The `wip/` drafts are not counted.
+3. `run_all_tests` **202/202** confirmed in MATLAB batch Nov 25 late (25 test files: 195 + `test_app_core` 7; the run took > 8 min because
+   the app test builds a hidden uifigure — normal). The `wip/` drafts are not counted.
 
 ### 0.3 NEXT STEP: review and land GUI tabs 2–6 from `wip/gui_tabs/` (S6.4–S6.8), then S6.9 smoke test [REQ]
 

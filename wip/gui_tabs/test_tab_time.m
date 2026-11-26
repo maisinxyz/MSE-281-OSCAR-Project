@@ -1,7 +1,7 @@
 function tests = test_tab_time
 %TEST_TAB_TIME  S6.4 verify: the Time Response tab plots what oscar_simulate produced, holds runs,
 %   overlays only matching datasets (RMSE from compare_model_data), switches for the motor, and
-%   survives the empty state. The tab file contains no ode45.
+%   survives the empty state. The tab file contains no solver call.
 tests = functiontests(localfunctions);
 end
 
@@ -41,6 +41,10 @@ L = load_lab2_sim(file);
 [~, nm] = fileparts(file);
 ds = struct('name', nm, 'label', L.label, 't_s', L.t_s(:), 'x_m', L.x_m(:), 'input', L.input(:), ...
     'input_signal', signal, 'units', 'SI', 'file', file, 'io', io);
+end
+
+function r = projRoot()
+r = fileparts(fileparts(mfilename('fullpath')));
 end
 
 function testTabBuildsAndEmptyState(tc)
@@ -148,11 +152,7 @@ app.reset();
 tc.verifyEqual(api.state().mode, 'empty');
 end
 
-function testNoOde45InTabFile(tc)
-f = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'app', 'tab_time.m');
-tc.verifyFalse(contains(fileread(f), 'ode45'), 'tab_time.m must not mention ode45 (the solver name comes from res.solver)');
-end
-
-function r = projRoot()
-r = fileparts(fileparts(mfilename('fullpath')));
+function testNoSolverCallInTabFile(tc)
+f = fullfile(projRoot(), 'app', 'tab_time.m');
+tc.verifyFalse(contains(fileread(f), 'ode45'), 'tab_time.m must not mention ode45 (solver name comes from res.solver)');
 end

@@ -7,7 +7,7 @@ function api = tab_time(app, parentTab)
 %   api.state()    struct: mode, rmse_mm, readout text, note text of the last redraw.
 %
 %   What it shows (units in every axis label, source label in every legend):
-%     cart / full   ax1  x(t) [mm]: model (solver) + held runs (dashed) + matching dataset
+%     cart / full   ax1  x(t) [mm]: model + held runs (dashed) + matching dataset
 %                   ax2  the input signal in its own units (dataset input too when overlaid)
 %                   ax3  true xdd [m/s^2]; full twin adds virtual ahat [m/s^2] and vf [V, right axis]
 %     motor         ax1  omega(t) [rad/s],  ax2  theta(t) [rad],  ax3  input u
@@ -17,9 +17,10 @@ function api = tab_time(app, parentTab)
 %   X/U, X/F and X/Ym are different pairs) and the run is a cart/full run; otherwise a note
 %   explains the refusal. The RMSE comes from analysis/compare_model_data (no maths here).
 %   This file holds no equations and no integration; it only plots results of oscar_simulate.
+%   The solver name in the legends is read from res.solver.
 
-modelLbl = [source_label('MODEL') ' (' solverName() ')'];
-assumedLbl = [source_label('MODEL_ASSUMED') ' (' solverName() ')'];
+modelLbl = '';
+assumedLbl = '';
 
 g = uigridlayout(parentTab, [4 1], 'RowHeight', {30, 22, 22, '1x'}, 'Padding', [8 6 8 6], 'RowSpacing', 4);
 top = uigridlayout(g, [1 5], 'ColumnWidth', {90, 300, 110, 150, '1x'}, 'Padding', 0, 'ColumnSpacing', 8);
@@ -103,7 +104,7 @@ redraw();
                     S.readout = sprintf('Model vs data (%s, %d samples): RMSE = %.4g mm, max |residual| = %.4g mm  [x model - x data; %s]', ...
                         ds.name, cmp.n, cmp.rmse_mm, cmp.maxabs_mm, ds.io);
                     if ds.t_s(end) > r.t(end) + 1e-9
-                        S.note = sprintf('Only data up to %.4g s lie inside the %.4g s run; the rest is not compared.', r.t(end), r.t(end));
+                        S.note = sprintf('Data extend to %.4g s but the run is %.4g s: RMSE uses only the first %.4g s (increase Duration to compare more).', ds.t_s(end), r.t(end), r.t(end));
                     end
                 catch ME
                     S.note = ['RMSE not computed: ' ME.message];
@@ -163,40 +164,38 @@ redraw();
 
     % ---------------------------------------------------------------- motor
     function drawMotor(r)
-        simpleLine(h.ax1, r.t, r.w, 'omega [rad/s]', 'Motor speed omega(t)', 'model_w', [0.00 0.35 0.65], modelLbl);
-        simpleLine(h.ax2, r.t, r.theta, 'theta [rad]', 'Motor angle theta(t)', 'model_theta', [0.00 0.35 0.65], modelLbl);
-        simpleLine(h.ax3, r.t, r.input, sprintf('u input [%s]', r.in.signal_units), 'Motor command u(t)', 'model_input', [0.10 0.50 0.25], modelLbl);
-        S.note = 'Motor module only (tau*w_dot + w = K*u, theta_dot = w); the cart is not driven here.';
+        simpleLine(h.ax1, r.t, r.w, 'omega [rad/s]', 'Motor speed omega(t)', 'model_w', [0.00 0.35 0.65]);
+        simpleLine(h.ax2, r.t, r.theta, 'theta [rad]', 'Motor angle theta(t)', 'model_theta', [0.00 0.35 0.65]);
+        simpleLine(h.ax3, r.t, r.input, sprintf('u input [%s]', r.in.signal_units), 'Motor command u(t)', 'model_input', [0.10 0.50 0.25]);
+        S.note = 'Motor module only (first-order DC motor model, theta_dot = omega); the cart is not driven here.';
         noteData(r);
     end
 
     function drawAccel(r)
-        simpleLine(h.ax1, r.t, r.xdd, 'input xdd [m/s^2]', 'Block input: prescribed acceleration', 'model_input', [0.10 0.50 0.25], modelLbl);
-        simpleLine(h.ax2, r.t, r.ahat, 'ahat output [m/s^2]', 'Block output: virtual accelerometer reading', 'model_ahat', [0.80 0.40 0.00], modelLbl);
-        simpleLine(h.ax3, r.t, 1000*r.z, 'z [mm]', 'Sensing mass relative motion z', 'model_z', [0.00 0.35 0.65], modelLbl);
+        simpleLine(h.ax1, r.t, r.xdd, 'input xdd [m/s^2]', 'Block input: prescribed acceleration', 'model_input', [0.10 0.50 0.25]);
+        simpleLine(h.ax2, r.t, r.ahat, 'ahat output [m/s^2]', 'Block output: virtual accelerometer reading', 'model_ahat', [0.80 0.40 0.00]);
+        simpleLine(h.ax3, r.t, 1000*r.z, 'z [mm]', 'Sensing mass relative motion z', 'model_z', [0.00 0.35 0.65]);
         noteData(r);
     end
 
     function drawRC(r)
-        simpleLine(h.ax1, r.t, r.va, 'input va [V]', 'Block input: voltage into the RC filter', 'model_input', [0.10 0.50 0.25], modelLbl);
-        simpleLine(h.ax2, r.t, r.vf, 'output vf [V]', 'Block output: RC-filtered voltage', 'model_vf', [0.45 0.15 0.60], modelLbl);
+        simpleLine(h.ax1, r.t, r.va, 'input va [V]', 'Block input: voltage into the RC filter', 'model_input', [0.10 0.50 0.25]);
+        simpleLine(h.ax2, r.t, r.vf, 'output vf [V]', 'Block output: RC-filtered voltage', 'model_vf', [0.45 0.15 0.60]);
         text(h.ax3, 0.5, 0.5, 'RC filter alone: input and output shown above', 'Units', 'normalized', ...
             'HorizontalAlignment', 'center', 'Color', [0.5 0.5 0.5], 'FontAngle', 'italic');
         h.ax3.XLim = [0 1]; h.ax3.YLim = [0 1]; xlabel(h.ax3, '-'); ylabel(h.ax3, '-');
         noteData(r);
     end
 
-    function simpleLine(ax, t, y, ylab, ttl, tag, col, lbl)
-        plot(ax, t, y, '-', 'LineWidth', 1.5, 'Color', col, 'Tag', tag, 'DisplayName', lbl);
+    function simpleLine(ax, t, y, ylab, ttl, tag, col)
+        plot(ax, t, y, '-', 'LineWidth', 1.5, 'Color', col, 'Tag', tag, 'DisplayName', modelLbl);
         xlabel(ax, 't [s]'); ylabel(ax, ylab); title(ax, ttl, 'FontSize', 11);
         legend(ax, 'Location', 'best', 'Interpreter', 'none', 'FontSize', 9);
     end
 
     function noteData(r)
-        if ~isempty(pickedDataset()) && isempty(S.note)
-            S.note = sprintf('Data overlay is only available for cart/full runs (this is a %s run).', r.subsystem);
-        elseif ~isempty(pickedDataset())
-            S.note = [S.note ' Data overlay is only available for cart/full runs.'];
+        if ~isempty(pickedDataset())
+            S.note = strtrim(sprintf('%s Data overlay is only available for cart/full runs (this is a %s run).', S.note, r.subsystem));
         end
     end
 

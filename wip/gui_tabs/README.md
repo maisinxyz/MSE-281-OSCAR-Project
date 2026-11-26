@@ -8,7 +8,7 @@ Five subagents were writing these in parallel when they were stopped mid-work (s
 
 | File (+ test) | Tab | Plan step | Written by | State when stopped (subagent's last words) |
 |---|---|---|---|---|
-| `tab_time.m`, `test_tab_time.m` | Time Response | S6.4 | Sonnet | was debugging one failing test ("rerun just that test with diagnostics") |
+| `tab_time.m`, `test_tab_time.m` | Time Response | S6.4 | Sonnet | **finished** after Vince resumed it: subagent reports 8/8 own tests and 210/210 full suite (202 + its 8); x(t)+held+dataset overlay with RMSE via `compare_model_data`, input panel, ẍ/â/vf panel, motor/accel/RC modes, rule-8 refusal note. Still **unreviewed by the lead** (its screenshot predates a wording change) |
 | `tab_frf.m`, `test_tab_frf.m` | Frequency Response | S6.5 | Sonnet | running its tests; result unknown ("needs startup on the path first") |
 | `tab_splane.m`, `test_tab_splane.m` | s-Plane | S6.6 | Haiku | waiting on its own `run_all_tests`; probably close to done |
 | `tab_ident.m`, `test_tab_ident.m` | System Identification | S6.7 | Sonnet | said "All 10 pass"; was taking screenshots of the sub-tabs |

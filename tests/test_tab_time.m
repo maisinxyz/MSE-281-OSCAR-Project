@@ -40,7 +40,8 @@ function ds = makeDS(file, signal, io)
 L = load_lab2_sim(file);
 [~, nm] = fileparts(file);
 ds = struct('name', nm, 'label', L.label, 't_s', L.t_s(:), 'x_m', L.x_m(:), 'input', L.input(:), ...
-    'input_signal', signal, 'units', 'SI', 'file', file, 'io', io);
+    'input_signal', signal, 'units', 'SI', 'file', file, 'io', io, 'config', 'TA sim', 'rows', numel(L.t_s), ...
+    'notes', '', 'kind', 'timeseries');
 end
 
 function r = projRoot()
@@ -113,6 +114,42 @@ api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
 tc.verifyEmpty(lines_(api.h.ax1, 'data_x'));
 tc.verifyEmpty(api.state().rmse_mm);
 tc.verifyTrue(contains(api.h.note.Text, 'Dataset input F does not match run input ym'));
+end
+
+function testFreeRunOverlaysOnlyInputFreeDataset(tc)
+% A dataset without an input column (input_signal '') overlays a free-release run, but never a driven run.
+app = tc.TestData.app;
+t = (0:0.01:1)';
+ds = struct('name', 'noinput', 'label', source_label('TA_SIM'), 't_s', t, 'x_m', zeros(size(t)), 'input', [], ...
+    'input_signal', '', 'units', 'SI', 'file', 'x.csv', 'io', 'none -> x', 'config', 'test', 'rows', numel(t), ...
+    'notes', '', 'kind', 'timeseries');
+app.addData(ds);
+app.UI.subsystem.Value = app.Subsystems{1};
+app.UI.preset.Value = 'demo_underdamped'; app.UI.preset.ValueChangedFcn(app.UI.preset, []);
+app.UI.engaged.Value = 'Disengaged'; app.UI.engaged.ValueChangedFcn(app.UI.engaged, []);
+app.UI.input.Value = 'Free release'; app.UI.input.ValueChangedFcn(app.UI.input, []);
+app.UI.x0.Value = 20; app.UI.dur.Value = 2;
+tc.verifyTrue(app.run());
+api = app.TabApi.time;
+api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
+tc.verifyNotEmpty(api.state().rmse_mm);
+tc.verifyNumElements(lines_(api.h.ax1, 'data_x'), 1);
+runEngagedStep(app, 2);                       % input ym: the no-input dataset must now be refused
+api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
+tc.verifyEmpty(lines_(api.h.ax1, 'data_x'));
+tc.verifyTrue(contains(api.h.note.Text, 'does not match run input ym'));
+end
+
+function testPeaksDatasetNeverOverlaid(tc)
+app = tc.TestData.app;
+app.addData(struct('name', 'peaks', 'label', source_label('REAL_OSCAR7'), 't_s', [], 'x_m', [], 'input', [], ...
+    'input_signal', '', 'units', 'mm', 'file', 'p.csv', 'io', 'free -> peaks', 'config', 'OSCAR 7', 'rows', 6, ...
+    'notes', '', 'kind', 'peaks'));
+runEngagedStep(app, 2);
+api = app.TabApi.time;
+api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
+tc.verifyEmpty(lines_(api.h.ax1, 'data_x'));
+tc.verifyTrue(contains(api.h.note.Text, 'no displacement column'));
 end
 
 function testMotorSwitchesAxes(tc)

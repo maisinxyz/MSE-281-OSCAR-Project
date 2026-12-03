@@ -6,8 +6,11 @@ function api = tab_splane(app, parentTab)
 %     api.update   no-argument function handle; the app calls it after every Run / Reset / preset change
 %     api.dropdown, api.table, api.ax, api.note, api.title   handles (used by test_tab_splane)
 %
-%   States / inputs: none. No ODE is integrated here: the pole-zero map comes from
-%   analysis/poles_zeros.m (transfer-function polynomials), so this file contains no time integration and no physics.
+%   Calls analysis/poles_zeros.m (pz.poles, zeros, wn, zeta, wd, note, subsystem, ioType) and source_label.
+%   States / inputs: none. Nothing is integrated here: the pole-zero map comes from the transfer-function
+%   polynomials inside poles_zeros, so this file contains no time integration and no physics.
+%   Parameters: the last run's app.p when it belongs to the selected preset, otherwise the controls
+%   (app.buildParams), otherwise oscar_params(preset). So the tab never errors on an empty app.res.
 %
 %   Inputs:
 %     app        OscarTwinApp handle. Read only: app.p, app.res, app.presetName, app.UI.preset,
@@ -21,9 +24,11 @@ function api = tab_splane(app, parentTab)
 %     - guide lines for the selected pole (largest damped frequency, else largest wn among the real
 %       poles): rays at constant zeta through the origin, and a circle of constant wn through the pole.
 %       These are plotting geometry only: angle = acos(zeta), radius = wn.
-%     - uitable: one row per pole (s, wn, zeta, wd) and one row per zero
+%     - uitable: one row per pole (s, wn, zeta, wd) and one row per zero (Case C zero at -kc/cm)
 %     - note: poles_zeros' note text (limits, zeros, integrator). Title: source label and preset name.
-%   Source label: source_label('MODEL') (the s-plane is always MODEL output).
+%   Source label: source_label('MODEL') for the cart subsystems, source_label('MODEL_ASSUMED') for motor,
+%   accelerometer and RC (ASSUMED / ILLUSTRATIVE parameters), plus the preset's own label (TA SIMULATION /
+%   ILLUSTRATIVE / REAL OSCAR 7) as "parameters:" so TA or Appendix A numbers are never shown unlabelled.
 
 keys = {'free', 'engaged', 'caseC', 'caseA', 'motor', 'accel', 'rc'};
 names = {'Disengaged cart, X/F (free)', ...
@@ -36,7 +41,7 @@ names = {'Disengaged cart, X/F (free)', ...
 
 % ------------------------------------------------------------------ layout
 g = uigridlayout(parentTab, [1 2], 'ColumnWidth', {370, '1x'}, 'Padding', 6);
-left = uigridlayout(g, [5 1], 'RowHeight', {'fit', 'fit', 'fit', '1x', 'fit'}, 'Padding', 4, 'RowSpacing', 6);
+left = uigridlayout(g, [5 1], 'RowHeight', {22, 28, 110, '1x', 44}, 'Padding', 4, 'RowSpacing', 6);
 left.Layout.Row = 1; left.Layout.Column = 1;
 
 lbl = uilabel(left, 'Text', 'Subsystem', 'FontWeight', 'bold');
@@ -49,10 +54,10 @@ note = uilabel(left, 'Text', '', 'WordWrap', 'on', 'FontSize', 11, 'VerticalAlig
 note.Layout.Row = 3;
 
 tbl = uitable(left, 'ColumnName', {'Type', 's (rad/s)', 'wn (rad/s)', 'zeta (-)', 'wd (rad/s)'}, ...
-    'RowName', [], 'Data', cell(0, 5));
+    'RowName', {}, 'Data', cell(0, 5));
 tbl.Layout.Row = 4;
 
-sourceNote = uilabel(left, 'Text', 'Values: MODEL (analysis/poles_zeros.m).', ...
+sourceNote = uilabel(left, 'Text', ['Values: ' source_label('MODEL') ' (analysis/poles_zeros.m).'], ...
     'WordWrap', 'on', 'FontAngle', 'italic', 'FontSize', 10);
 sourceNote.Layout.Row = 5;
 
@@ -61,7 +66,7 @@ ax.Layout.Row = 1; ax.Layout.Column = 2;
 ax.Toolbar.Visible = 'off';
 disableDefaultInteractivity(ax);
 
-api = struct('update', @update, 'dropdown', dd, 'table', tbl, 'ax', ax, 'note', note);
+api = struct('update', @update, 'dropdown', dd, 'table', tbl, 'ax', ax, 'note', note, 'source', sourceNote);
 
 % refresh when the preset changes (the app's own preset callback runs first, then this one)
 oldPresetFcn = app.UI.preset.ValueChangedFcn;
@@ -78,6 +83,7 @@ update();
             p = currentParams();
             pz = poles_zeros(p, key);
             note.Text = pz.note;
+            sourceNote.Text = ['Values: ' srcLabel(key) '; parameters: ' p.label ' (preset ' p.name ').'];
             showTable(pz);
             drawPlot(pz, p);
         catch ME
@@ -89,11 +95,16 @@ update();
 
     function p = currentParams()
         % Last run's params when they belong to the current preset; otherwise the controls' params.
-        if ~isempty(app.p) && ~isempty(app.res) && isfield(app.p, 'name') && ...
+        if isstruct(app.p) && ~isempty(app.res) && isfield(app.p, 'name') && ...
                 strcmp(app.p.name, app.UI.preset.Value)
             p = app.p;
         else
-            p = app.buildParams();
+            try
+                p = app.buildParams();
+            catch
+                % the controls are not initialised yet (the app builds its tabs before loading the first preset)
+                p = oscar_params(app.UI.preset.Value);
+            end
         end
     end
 
@@ -152,9 +163,9 @@ update();
         xlabel(ax, 'Re(s) (rad/s)'); ylabel(ax, 'Im(s) (rad/s)');
         if isempty(hZ), lg = legend(ax, hP, 'Location', 'southwest'); else, lg = legend(ax, [hP hZ], 'Location', 'southwest'); end
         lg.FontSize = 9;
-        ttl = {sprintf('s-plane, %s: %s', strrep(pz.subsystem, '_', '\_'), strrep(pz.ioType, '_', '\_')), ...
-            sprintf('Source: %s.  Preset: %s', source_label('MODEL'), strrep(p.name, '_', '\_'))};
-        title(ax, ttl, 'FontSize', 10);
+        ttl = {sprintf('s-plane, %s: %s', pz.subsystem, pz.ioType), ...
+            sprintf('Source: %s.  Parameters: %s.  Preset: %s', srcLabel(pz.subsystem), p.label, p.name)};
+        title(ax, ttl, 'FontSize', 10, 'Interpreter', 'none');
         daspect(ax, [1 1 1]);                       % circles and rays drawn at their true angles
         xlim(ax, [-R, 0.2*R]); ylim(ax, [-R, R]);
         hold(ax, 'off');
@@ -166,6 +177,15 @@ function presetChanged(oldFcn, s, e, updateFcn)
 % Run the app's own preset callback first (it loads the controls), then refresh this tab.
 if isa(oldFcn, 'function_handle'), oldFcn(s, e); end
 updateFcn();
+end
+
+function s = srcLabel(key)
+% Motor, accelerometer and RC parameters are ASSUMED / ILLUSTRATIVE (D8): say so. Cart subsystems: MODEL.
+if any(strcmp(key, {'motor', 'accel', 'rc'}))
+    s = source_label('MODEL_ASSUMED');
+else
+    s = source_label('MODEL');
+end
 end
 
 function idx = selectPole(pz)

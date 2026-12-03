@@ -81,6 +81,7 @@ classdef OscarTwinApp < handle
                 app.TabApi.(plug{i, 1}) = app.buildPlugin(plug{i, 2}, app.Tab.(plug{i, 1}), plug{i, 3});
             end
             app.loadPreset(app.presetName);
+            app.refreshTabs();                  % tabs draw the default preset once at start (plug-ins were built before loadPreset)
             app.UIFigure.CloseRequestFcn = @(~, ~) app.delete();
             app.UIFigure.Visible = vis;
         end

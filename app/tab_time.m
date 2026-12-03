@@ -17,6 +17,9 @@ function api = tab_time(app, parentTab)
 %   X/U, X/F and X/Ym are different pairs) and the run is a cart/full run; otherwise a note
 %   explains the refusal. The RMSE comes from analysis/compare_model_data (no maths here).
 %   This file holds no equations and no integration; it only plots results of oscar_simulate.
+%   Functions called: source_label, unit_conv, compare_model_data (all in analysis/). Reads app.res, app.held,
+%   app.data (Dataset contract, see OscarTwinApp.m header / plan section 0.3); never modifies them.
+%   A dataset without an input column (input_signal '') only overlays a free-release run (input 'none').
 %   The solver name in the legends is read from res.solver.
 
 modelLbl = '';
@@ -81,13 +84,13 @@ redraw();
     function drawCart(r)
         t = r.t;
         ax = h.ax1;
-        plot(ax, t, 1000*r.x, '-', 'LineWidth', 1.6, 'Color', [0.00 0.35 0.65], 'Tag', 'model_x', ...
-            'DisplayName', sprintf('x: %s', modelLbl));
+        plot(ax, t, unit_conv(r.x, 'm', 'mm'), '-', 'LineWidth', 1.6, 'Color', [0.00 0.35 0.65], 'Tag', 'model_x', ...
+            'DisplayName', sprintf('x: %s, parameters: %s', modelLbl, paramLabel(r)));
         cols = lines(8);
         for k = 1:numel(app.held)
             hr = app.held(k).res;
             if ~isempty(hr.x) && ismember(hr.subsystem, {'cart', 'full'})
-                plot(ax, hr.t, 1000*hr.x, '--', 'LineWidth', 1.2, 'Color', cols(mod(k, 7) + 2, :), ...
+                plot(ax, hr.t, unit_conv(hr.x, 'm', 'mm'), '--', 'LineWidth', 1.2, 'Color', cols(mod(k, 7) + 2, :), ...
                     'Tag', 'held_x', 'DisplayName', sprintf('held %d: %s [%s]', k, app.held(k).desc, modelLbl));
             end
         end
@@ -95,14 +98,14 @@ redraw();
         if ~isempty(ds)
             [ok, why] = datasetMatches(ds, r);
             if ok
-                plot(ax, ds.t_s, 1000*ds.x_m, '.', 'MarkerSize', 5, 'Color', [0.85 0.33 0.10], 'Tag', 'data_x', ...
+                plot(ax, ds.t_s, unit_conv(ds.x_m, 'm', 'mm'), '.', 'MarkerSize', 5, 'Color', [0.85 0.33 0.10], 'Tag', 'data_x', ...
                     'DisplayName', sprintf('x data: %s', ds.label));
                 try
                     w = struct('window', [0 r.t(end)]);
                     cmp = compare_model_data(r, ds, w);
                     S.rmse_mm = cmp.rmse_mm;
-                    S.readout = sprintf('Model vs data (%s, %d samples): RMSE = %.4g mm, max |residual| = %.4g mm  [x model - x data; %s]', ...
-                        ds.name, cmp.n, cmp.rmse_mm, cmp.maxabs_mm, ds.io);
+                    S.readout = sprintf('Model vs data (%s; %s; %d samples): RMSE = %.4g mm, max |residual| = %.4g mm  [x model - x data; %s]', ...
+                        ds.name, ds.label, cmp.n, cmp.rmse_mm, cmp.maxabs_mm, ds.io);
                     if ds.t_s(end) > r.t(end) + 1e-9
                         S.note = sprintf('Data extend to %.4g s but the run is %.4g s: RMSE uses only the first %.4g s (increase Duration to compare more).', ds.t_s(end), r.t(end), r.t(end));
                     end
@@ -124,11 +127,11 @@ redraw();
                 'HorizontalAlignment', 'center', 'Color', [0.5 0.5 0.5], 'FontAngle', 'italic');
             ylabel(ax, '-'); ax.XLim = [t(1) t(end)]; ax.YLim = [0 1];
         else
-            [sc, un] = inputScale(r.input_name, r.in.signal_units);
-            plot(ax, t, sc*r.input, '-', 'LineWidth', 1.4, 'Color', [0.10 0.50 0.25], 'Tag', 'model_input', ...
+            [toDisp, un] = inputScale(r.input_name, r.in.signal_units);
+            plot(ax, t, toDisp(r.input), '-', 'LineWidth', 1.4, 'Color', [0.10 0.50 0.25], 'Tag', 'model_input', ...
                 'DisplayName', sprintf('input %s: %s', r.input_name, modelLbl));
-            if ~isempty(ds) && ~isempty(ds.input) && strcmp(ds.input_signal, r.input_name)
-                plot(ax, ds.t_s, sc*ds.input, '.', 'MarkerSize', 4, 'Color', [0.85 0.33 0.10], 'Tag', 'data_input', ...
+            if ~isempty(ds) && ~isempty(ds.input) && datasetMatches(ds, r)
+                plot(ax, ds.t_s, toDisp(ds.input), '.', 'MarkerSize', 4, 'Color', [0.85 0.33 0.10], 'Tag', 'data_input', ...
                     'DisplayName', sprintf('input data: %s', ds.label));
             end
             ylabel(ax, sprintf('%s input [%s]', r.input_name, un));
@@ -143,11 +146,11 @@ redraw();
                 'DisplayName', sprintf('true xdd: %s', modelLbl));
         end
         if strcmp(r.subsystem, 'full')
-            yyaxis(ax, 'left');
+            yyaxis(ax, 'left'); hold(ax, 'on');
             plot(ax, t, r.ahat, '-', 'LineWidth', 1.1, 'Color', [0.80 0.40 0.00], 'Tag', 'model_ahat', ...
                 'DisplayName', sprintf('virtual ahat: %s', modelLbl));
             ylabel(ax, 'acceleration [m/s^2]');
-            yyaxis(ax, 'right');
+            yyaxis(ax, 'right'); hold(ax, 'on');
             plot(ax, t, r.vf, '-', 'LineWidth', 1.1, 'Color', [0.45 0.15 0.60], 'Tag', 'model_vf', ...
                 'DisplayName', sprintf('vf [V], sens.g ASSUMED: %s', assumedLbl));
             ylabel(ax, 'vf, after RC [V] (sens.g ASSUMED)');
@@ -174,7 +177,7 @@ redraw();
     function drawAccel(r)
         simpleLine(h.ax1, r.t, r.xdd, 'input xdd [m/s^2]', 'Block input: prescribed acceleration', 'model_input', [0.10 0.50 0.25]);
         simpleLine(h.ax2, r.t, r.ahat, 'ahat output [m/s^2]', 'Block output: virtual accelerometer reading', 'model_ahat', [0.80 0.40 0.00]);
-        simpleLine(h.ax3, r.t, 1000*r.z, 'z [mm]', 'Sensing mass relative motion z', 'model_z', [0.00 0.35 0.65]);
+        simpleLine(h.ax3, r.t, unit_conv(r.z, 'm', 'mm'), 'z [mm]', 'Sensing mass relative motion z', 'model_z', [0.00 0.35 0.65]);
         noteData(r);
     end
 
@@ -202,13 +205,17 @@ redraw();
     % -------------------------------------------------------------- helpers
     function [ok, why] = datasetMatches(ds, r)
         ok = false;
-        if isempty(ds.x_m)
+        sig = '';
+        if isfield(ds, 'input_signal'), sig = ds.input_signal; end
+        if isempty(sig) && isfield(ds, 'input') && isempty(ds.input), sig = 'none';   % dataset without input = free release
+        end
+        if ~isfield(ds, 'x_m') || isempty(ds.x_m)
             why = sprintf('Dataset "%s" has no displacement column x, so there is nothing to overlay on x(t).', ds.name);
-        elseif ~isfield(ds, 'input_signal') || isempty(ds.input_signal)
+        elseif isempty(sig)
             why = sprintf('Dataset input unknown (no input_signal) vs run input %s: not overlaid (rule 8).', r.input_name);
-        elseif ~strcmp(ds.input_signal, r.input_name)
+        elseif ~strcmp(sig, r.input_name)
             why = sprintf('Dataset input %s does not match run input %s: not overlaid (X/U, X/F and X/Ym are different pairs).', ...
-                ds.input_signal, r.input_name);
+                sig, r.input_name);
         else
             ok = true; why = '';
         end
@@ -233,12 +240,19 @@ redraw();
         h.dd.Items = names; h.dd.ItemsData = idx; h.dd.Value = cur;
     end
 
-    function [sc, un] = inputScale(sig, units)
+    function [toDisp, un] = inputScale(sig, units)
+        % display conversion of the input signal (ym is shown in mm, the others in their own units)
         if strcmp(sig, 'ym')
-            sc = 1000; un = 'mm';
+            toDisp = @(v) unit_conv(v, 'm', 'mm'); un = 'mm';
         else
-            sc = 1; un = units;
+            toDisp = @(v) v; un = units;
         end
+    end
+
+    function s = paramLabel(r)
+        % where the parameter values behind the run come from (res.label = params.label)
+        s = 'n/a';
+        if isfield(r, 'label') && ~isempty(r.label), s = r.label; end
     end
 
     function s = getState()

@@ -2,12 +2,27 @@ function api = tab_data(app, parentTab)
 %TAB_DATA  Tab 6 "Experimental Data": dataset table, preview, import, export with provenance (plan S6.8).
 %   api = tab_data(app, parentTab)   builds the tab inside parentTab and returns
 %     api.update()                      refresh the table and preview from app.data (called by the app)
-%     api.builtinNames()                names of every usable built-in dataset (files under data/)
-%     api.loadBuiltin(name)             load one built-in dataset, app.addData(ds), return ds (no dialog)
+%     api.builtinNames()                names of every usable built-in dataset (file stems under data/)
+%     api.loadBuiltin(name)             load one built-in dataset, app.addData(ds), return ds (no dialog).
+%                                       Also accepts the short names 'partA_trial1' / 'partA_trial2'.
 %     api.importCsv(file, map, meta)    import any CSV through load_any_csv (no dialog); see below
-%     api.exportTo(folder)              write results CSV, params JSON, figure PNG (and the S9 table when
-%                                       analysis/validation_table.m exists) into folder; returns a struct of paths
+%     api.exportTo(folder)              write results CSV (only after a run), params JSON, figure PNG and the
+%                                       Section 9 table CSV into folder; returns a struct of the written paths
+%                                       (fields results, params, figure, table9; a failed PNG or table gives
+%                                       figure_error / table9_error text instead). Errors with
+%                                       tab_data:insideData when folder is data/ or inside it.
+%     api.writeResultsCsv(f), api.writeParamsJson(f), api.writePng(f), api.writeTable9(f)
+%                                       the single-file exporters (same data/ guard)
 %     api.select(i)                     select table row i for the preview
+%   Dialogs (uigetfile, uiputfile, uigetdir, the CSV mapping dialog) open only from the buttons and only when
+%   the app is visible; a hidden app (tests, matlab -batch) never opens one.
+%
+%   Functions called: load_lab1_peaks, load_lab2_sim, load_lab2_summary, load_any_csv, source_label, unit_conv,
+%   validation_table (Section 9 table, plan S7.1; the struct-array contract is below), app.addData,
+%   app.buildParams. No equations, no integration (rules 2, 5).
+%   Section 9 table: R = validation_table() returns a struct array with fields configuration, method, wn_rad_s,
+%   wn_text, zeta, zeta_text, evidence, source; it is written with writetable(struct2table(R), file). If the
+%   function does not exist yet the export says "Section 9 table not available yet" and goes on.
 %
 %   Dataset contract (consumed by the Time Response tab and the Digital Twin 'Imported array' input):
 %     name, label (a source_label value), t_s [s] column ([] if not a time series), x_m [m] column or [],
@@ -28,7 +43,6 @@ function api = tab_data(app, parentTab)
 root = fileparts(fileparts(mfilename('fullpath')));
 names = builtinList(root);
 sel = 0;                                    % selected table row
-hasVT = exist('validation_table', 'file') == 2;
 
 % ------------------------------------------------------------------ layout
 g = uigridlayout(parentTab, [1 2], 'ColumnWidth', {'1.25x', '1x'}, 'Padding', 8);
@@ -49,22 +63,19 @@ uilabel(ig, 'Text', 'Pick columns, units and the source in a dialog (units conve
 btnCsv = uibutton(ig, 'Text', 'Import CSV...', 'ButtonPushedFcn', @(~, ~) onImportCsv());
 note = uilabel(ig, 'Text', ['Loaded datasets feed the Time Response overlay and the Digital Twin ' ...
     '"Imported array" input (matching input only: F or ym).'], 'WordWrap', 'on', 'VerticalAlignment', 'top');
-note.Layout.Column = [1 3];
+note.Layout.Row = 3; note.Layout.Column = [1 3];
 
 expP = uipanel(left, 'Title', 'Export (SI units, provenance header)');
 eg = uigridlayout(expP, [3 3], 'RowHeight', {26, 26, '1x'}, 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', 6);
 uibutton(eg, 'Text', 'Results CSV (last run)', 'ButtonPushedFcn', @(~, ~) onExportOne('csv'));
 uibutton(eg, 'Text', 'Params JSON', 'ButtonPushedFcn', @(~, ~) onExportOne('json'));
 uibutton(eg, 'Text', 'Figure PNG', 'ButtonPushedFcn', @(~, ~) onExportOne('png'));
-btnT9 = uibutton(eg, 'Text', 'Section 9 table CSV', 'ButtonPushedFcn', @(~, ~) onExportOne('t9'));
-if ~hasVT
-    btnT9.Enable = 'off';
-    btnT9.Tooltip = 'S7.1 (analysis/validation_table.m is not written yet)';
-end
+uibutton(eg, 'Text', 'Section 9 table CSV', 'ButtonPushedFcn', @(~, ~) onExportOne('t9'), ...
+    'Tooltip', 'Needs analysis/validation_table.m (plan S7.1)');
 uibutton(eg, 'Text', 'Export all to folder...', 'ButtonPushedFcn', @(~, ~) onExportAll());
 note2 = uilabel(eg, 'Text', ['Results/params describe the last Run of the Digital Twin tab; the PNG is ' ...
     'the whole app window as currently shown.'], 'WordWrap', 'on', 'VerticalAlignment', 'top');
-note2.Layout.Column = [1 3];
+note2.Layout.Row = 3; note2.Layout.Column = [1 3];
 
 rg = uigridlayout(g, [3 1], 'RowHeight', {34, '1x', '1x'}, 'Padding', 0);
 info = uilabel(rg, 'Text', 'Select a dataset in the table to preview it.', 'WordWrap', 'on', ...
@@ -72,7 +83,9 @@ info = uilabel(rg, 'Text', 'Select a dataset in the table to preview it.', 'Word
 ax1 = uiaxes(rg); ax2 = uiaxes(rg);
 
 api = struct('update', @update, 'builtinNames', @() names, 'loadBuiltin', @loadBuiltin, ...
-    'importCsv', @importCsv, 'exportTo', @exportTo, 'select', @selectRow);
+    'importCsv', @importCsv, 'exportTo', @exportTo, 'select', @selectRow, ...
+    'writeResultsCsv', @writeResultsCsv, 'writeParamsJson', @writeParamsJson, 'writePng', @writePng, ...
+    'writeTable9', @writeTable9);
 update();
 
 % ================================================================== callbacks
@@ -111,6 +124,7 @@ update();
     end
 
     function onImportCsv()
+        if ~dialogsAllowed('Import CSV'), return, end
         [f, pth] = uigetfile({'*.csv;*.txt', 'CSV files'; '*.*', 'All files'}, 'Import CSV', root);
         figure(app.UIFigure);
         if isequal(f, 0), return, end
@@ -126,6 +140,7 @@ update();
     end
 
     function onExportOne(kind)
+        if ~dialogsAllowed('Export'), return, end
         try
             switch kind
                 case 'csv', [f, p] = uiputfile('oscar_run_results.csv', 'Results CSV'); fn = @writeResultsCsv;
@@ -143,14 +158,24 @@ update();
     end
 
     function onExportAll()
+        if ~dialogsAllowed('Export'), return, end
         try
             d = uigetdir(root, 'Export folder');
             figure(app.UIFigure);
             if isequal(d, 0), return, end
             out = exportTo(d);
-            app.setStatus(sprintf('Exported %d files to %s', numel(fieldnames(out)), d));
+            msg = sprintf('Exported to %s: %s', d, strjoin(fieldnames(out)', ', '));
+            app.setStatus(msg);
         catch ME
             fail('Export failed', ME);
+        end
+    end
+
+    function ok = dialogsAllowed(what)
+        % File dialogs only from a visible app; a hidden app (tests) must never block on one.
+        ok = app.animate;
+        if ~ok
+            app.setStatus([what ': file dialogs are disabled while the app is hidden (use the tab api).']);
         end
     end
 
@@ -169,8 +194,15 @@ update();
 
     function ds = importCsv(file, map, meta)
         D = load_any_csv(file, map);                    % converts to SI with unit_conv, requires a source
-        if ~isfield(meta, 'input_signal'), meta.input_signal = ''; end
+        valid = {'ym', 'F', 'u', 'xdd', 'va'};
+        if ~isfield(meta, 'input_signal') || isempty(meta.input_signal)
+            meta.input_signal = '';                     % never guess an input (rule 8) ...
+            if any(strcmp(D.input_name, valid)), meta.input_signal = D.input_name; end   % ... unless the map names it
+        end
         if isempty(D.u), meta.input_signal = ''; end
+        if ~isempty(meta.input_signal) && ~any(strcmp(meta.input_signal, valid))
+            error('tab_data:badInput', 'input_signal must be one of ym, F, u, xdd, va (or empty), not "%s".', meta.input_signal);
+        end
         if ~isfield(meta, 'oscar_id') || isempty(meta.oscar_id), meta.oscar_id = 'unspecified'; end
         if ~isfield(meta, 'configuration'), meta.configuration = ''; end
         if ~isfield(meta, 'notes'), meta.notes = ''; end
@@ -181,9 +213,17 @@ update();
             unitTxt = sprintf('%s, %s [%s]', unitTxt, D.input_name, u.input);
             inTxt = sprintf('%s', D.input_name);
         end
-        ds = makeDs(baseName(file), D.label, D.t_s, D.y, D.u, meta.input_signal, [unitTxt ' (converted to SI on import)'], ...
+        % Imported-array inputs need strictly increasing t: keep the LAST row at each repeated time stamp.
+        [tu, iu] = unique(D.t_s, 'last');
+        if numel(tu) < numel(D.t_s)
+            meta.notes = strtrim(sprintf('%s %d repeated-time row(s) dropped (kept the last at each t); file unchanged.', ...
+                meta.notes, numel(D.t_s) - numel(tu)));
+        end
+        uIn = D.u;
+        if ~isempty(uIn), uIn = uIn(iu); end
+        ds = makeDs(baseName(file), D.label, tu, D.y(iu), uIn, meta.input_signal, [unitTxt ' (converted to SI on import)'], ...
             file, sprintf('User CSV: %s -> %s', inTxt, D.output_name), ...
-            sprintf('%s; %s', meta.oscar_id, meta.configuration), D.n, meta.notes, 'timeseries', D);
+            sprintf('%s; %s', meta.oscar_id, meta.configuration), numel(tu), meta.notes, 'timeseries', D);
         app.addData(ds);
         app.setStatus(sprintf('Imported %s (%s, %d rows).', ds.name, ds.label, ds.rows));
     end
@@ -272,23 +312,32 @@ update();
 
 % ================================================================== export
     function out = exportTo(folder)
+        folder = char(folder);
+        guardPath(root, folder);                       % refuse data/ BEFORE creating anything
         if ~isfolder(folder), mkdir(folder); end
         out = struct();
         if ~isempty(app.res)
             out.results = fullfile(folder, 'oscar_run_results.csv'); writeResultsCsv(out.results);
         end
         out.params = fullfile(folder, 'oscar_params.json'); writeParamsJson(out.params);
-        out.figure = fullfile(folder, 'oscar_figure.png'); writePng(out.figure);
-        if hasVT
-            out.table9 = fullfile(folder, 'validation_table.csv'); writeTable9(out.table9);
+        try
+            f = fullfile(folder, 'oscar_figure.png'); writePng(f); out.figure = f;
+        catch ME
+            out.figure_error = ME.message;
+        end
+        try
+            f = fullfile(folder, 'validation_table.csv'); writeTable9(f); out.table9 = f;
+        catch ME
+            out.table9_error = ME.message;
         end
     end
 
     function writeResultsCsv(path)
+        guardPath(root, fileparts(char(path)));
         r = app.res;
         if isempty(r), error('tab_data:noRun', 'No run yet: press Run in the Digital Twin tab first.'); end
         cols = {'t_s', r.t(:)};
-        units = struct('x', 'x_m', 'xd', 'xd_m_s', 'xdd', 'xdd_m_s2', 'ahat', 'ahat_m_s2', 'va', 'va', 'vf', 'vf', ...
+        units = struct('x', 'x_m', 'xd', 'xd_m_s', 'xdd', 'xdd_m_s2', 'ahat', 'ahat_m_s2', 'va', 'va_V', 'vf', 'vf_V', ...
             'w', 'w_rad_s', 'theta', 'theta_rad', 'z', 'z_m', 'zd', 'zd_m_s', 'ym', 'ym_m');
         f = fieldnames(units);
         for i = 1:numel(f)
@@ -296,45 +345,75 @@ update();
                 cols(end+1, :) = {units.(f{i}), r.(f{i})(:)}; %#ok<AGROW>
             end
         end
-        if isfield(r, 'input') && numel(r.input) == numel(r.t)
-            cols(end+1, :) = {['input_' r.input_name], r.input(:)};
+        inName = getf(r, 'input_name', 'none');
+        if ~strcmp(inName, 'none') && isfield(r, 'input') && numel(r.input) == numel(r.t)
+            cols(end+1, :) = {sprintf('input_%s_%s', inName, inputUnitTag(inName)), r.input(:)};
         end
         M = [cols{:, 2}];
         inDesc = ''; if ~isempty(app.in) && isfield(app.in, 'desc'), inDesc = app.in.desc; end
-        srcs = {getf(r, 'label', 'MODEL')};
-        for i = 1:numel(app.data), srcs{end+1} = [getf(app.data{i}, 'name', '?') ' = ' getf(app.data{i}, 'label', '?')]; end %#ok<AGROW>
-        fid = fopen(path, 'w');
+        dsTxt = cell(1, numel(app.data));
+        for i = 1:numel(app.data)
+            dsTxt{i} = sprintf('%s = %s', getf(app.data{i}, 'name', '?'), getf(app.data{i}, 'label', '?'));
+        end
+        if isempty(dsTxt), dsTxt = {'none'}; end
+        fid = fopen(path, 'w', 'n', 'UTF-8');
         if fid < 0, error('tab_data:write', 'Cannot write %s', path); end
         c = onCleanup(@() fclose(fid));
         fprintf(fid, '# OSCAR 7 Digital Twin (MSE 281) - results of the last Digital Twin run\n');
         fprintf(fid, '# date: %s\n', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')));
+        fprintf(fid, '# source label: %s (ode45 solution of the model; this is not measured data)\n', source_label('MODEL'));
+        fprintf(fid, '# parameter source: %s\n', getf(r, 'label', 'unknown'));
         fprintf(fid, '# preset: %s\n', app.presetName);
         fprintf(fid, '# subsystem: %s\n', getf(r, 'subsystem', app.subsystem));
-        fprintf(fid, '# source label: %s\n', srcs{1});
-        fprintf(fid, '# input: %s (signal: %s)\n', inDesc, getf(r, 'input_name', ''));
+        fprintf(fid, '# input: %s (signal: %s)\n', inDesc, inName);
         fprintf(fid, '# solver: %s (steps: %s)\n', getf(r, 'solver', 'unknown'), num2str(getf(r, 'nsteps', NaN)));
-        fprintf(fid, '# datasets loaded in the app: %s\n', strjoin(srcs(2:end), '; '));
+        fprintf(fid, '# datasets loaded in the app: %s\n', strjoin(dsTxt, '; '));
         fprintf(fid, '# git commit: %s\n', gitCommit(root));
-        fprintf(fid, '# units: SI (m, m/s, m/s^2, rad, rad/s, s); va and vf in the units of oscar_simulate\n');
+        fprintf(fid, '# units: SI (m, m/s, m/s^2, rad, rad/s, s, V); the unit is the last part of each column name\n');
         fprintf(fid, '%s\n', strjoin(cols(:, 1)', ','));
         fprintf(fid, [repmat('%.10g,', 1, size(M, 2) - 1) '%.10g\n'], M');
     end
 
     function writeParamsJson(path)
+        guardPath(root, fileparts(char(path)));
         if ~isempty(app.p), P = app.p; else, P = app.buildParams(); end
-        txt = jsonencode(sanitize(P), 'PrettyPrint', true);
+        P = sanitize(P);
+        P.export_provenance = struct('source_label', source_label('MODEL'), ...
+            'parameter_label', getf(P, 'label', ''), 'preset', app.presetName, ...
+            'date', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')), 'git_commit', gitCommit(root));
+        txt = jsonencode(P, 'PrettyPrint', true);
         fid = fopen(path, 'w');
         if fid < 0, error('tab_data:write', 'Cannot write %s', path); end
-        fwrite(fid, txt, 'char'); fclose(fid);
+        c = onCleanup(@() fclose(fid));
+        fwrite(fid, unicode2native(txt, 'UTF-8'), 'uint8');
     end
 
     function writePng(path)
-        exportapp(app.UIFigure, path);
+        guardPath(root, fileparts(char(path)));
+        try
+            exportapp(app.UIFigure, path);               % whole app window as currently shown
+        catch
+            try
+                exportgraphics(app.UIFigure, path);
+            catch
+                exportgraphics(app.UI.traceAx, path);   % last resort: the Digital Twin trace axes
+            end
+        end
+        if ~isfile(path), error('tab_data:png', 'PNG was not written: %s', path); end
     end
 
     function writeTable9(path)
-        T = validation_table();                           % S7.1; fills the table by code
-        if istable(T), writetable(T, path); else, error('tab_data:table9', 'validation_table did not return a table.'); end
+        guardPath(root, fileparts(char(path)));
+        if exist('validation_table', 'file') ~= 2
+            error('tab_data:table9', 'Section 9 table not available yet (analysis/validation_table.m is not written).');
+        end
+        try
+            R = validation_table();                        % plan S7.1: struct array, one row per configuration/method
+            if istable(R), T = R; else, T = struct2table(R); end
+            writetable(T, path);
+        catch ME
+            error('tab_data:table9', 'Section 9 table not available yet (%s).', ME.message);
+        end
     end
 end
 
@@ -343,11 +422,12 @@ function names = builtinList(root)
 % Every usable data file under data/, by name (file stem). Order: Part A, Part B raw, summaries, Lab 1.
 a = dir(fullfile(root, 'data', 'lab2', 'partA_step', '*.csv'));
 b = dir(fullfile(root, 'data', 'lab2', 'partB_sweep', '*_raw.csv'));
-names = [strip({a.name}), strip({b.name}), {'partB_caseC_sweep_summary', 'xf_sweep_summary_transcribed', ...
+names = [stems({a.name}), stems({b.name}), {'partB_caseC_sweep_summary', 'xf_sweep_summary_transcribed', ...
     'lab1_peaks_transcribed'}];
-    function c = strip(c)
-        c = cellfun(@(s) s(1:end-4), c, 'UniformOutput', false);
-    end
+end
+
+function c = stems(c)
+c = cellfun(@(s) s(1:end-4), c, 'UniformOutput', false);
 end
 
 function ds = builtinDataset(root, name)
@@ -403,7 +483,8 @@ switch name
             notes = sprintf('%s %d repeated-time row(s) dropped (kept the last at each t); file unchanged.', notes, nDup);
         end
         uo = L2.units_original;
-        ds = makeDs(name, L2.label, tu, L2.x_m(iu), L2.input(iu), sig, ......
+        [~, name] = fileparts(file);                       % canonical stem (also resolves the short names)
+        ds = makeDs(name, L2.label, tu, L2.x_m(iu), L2.input(iu), sig, ...
             sprintf('t %s, x %s, input %s (already SI)', uo.time, uo.x, uo.input), L2.file, io, cfg, numel(tu), notes, ...
             'timeseries', []);
 end
@@ -413,6 +494,11 @@ function file = findRaw(root, name)
 c = {fullfile(root, 'data', 'lab2', 'partA_step', [name '.csv']), fullfile(root, 'data', 'lab2', 'partB_sweep', [name '.csv'])};
 for i = 1:numel(c)
     if isfile(c{i}), file = c{i}; return, end
+end
+tok = regexp(name, '^partA_(trial\d)$', 'tokens', 'once');      % short names: partA_trial1, partA_trial2
+if ~isempty(tok)
+    d = dir(fullfile(root, 'data', 'lab2', 'partA_step', ['partA_step_' tok{1} '_*.csv']));
+    if ~isempty(d), file = fullfile(d(1).folder, d(1).name); return, end
 end
 error('tab_data:unknownDataset', 'Unknown built-in dataset "%s".', name);
 end
@@ -433,6 +519,56 @@ end
 function b = baseName(file)
 [~, n, e] = fileparts(char(file));
 b = [n e];
+end
+
+function t = inputUnitTag(sig)
+% Unit tag for the exported input column (SI units of the input signal, as make_input defines them).
+switch sig
+    case 'ym',  t = 'm';
+    case 'F',   t = 'N';
+    case 'xdd', t = 'm_s2';
+    case 'va',  t = 'V';
+    otherwise,  t = 'SI';
+end
+end
+
+function guardPath(root, folder)
+% CLAUDE.md rule 6: nothing is ever written into data/. Error tab_data:insideData when folder is data/ or below it.
+dataDir = absPath(fullfile(root, 'data'));
+f = absPath(folder);
+if strcmpi(f, dataDir) || startsWith(lower(f), lower([dataDir filesep]))
+    error('tab_data:insideData', 'Refusing to write into the project data/ folder (%s). Choose another folder.', f);
+end
+end
+
+function a = absPath(p)
+% Absolute, normalised path. Works for folders that do not exist yet: . and .. are resolved textually, then the
+% nearest existing ancestor is resolved through fileattrib (so a relative path or a symlinked parent still compares right).
+p = char(p);
+if isempty(p), p = pwd; end
+if isempty(regexp(p, '^([A-Za-z]:)?[\\/]', 'once')), p = fullfile(pwd, p); end
+parts = regexp(p, '[\\/]', 'split');
+keep = {};
+for i = 1:numel(parts)
+    switch parts{i}
+        case {'', '.'}
+        case '..', if ~isempty(keep), keep(end) = []; end
+        otherwise, keep{end + 1} = parts{i}; %#ok<AGROW>
+    end
+end
+a = strjoin(keep, filesep);
+if p(1) == filesep, a = [filesep a]; end
+q = a; tail = {};
+while ~isempty(q) && ~isfolder(q)
+    [par, nm] = fileparts(q);
+    if strcmp(par, q), break, end
+    tail = [{nm}, tail]; q = par; %#ok<AGROW>
+end
+if ~isempty(q) && isfolder(q)
+    [ok, info] = fileattrib(q);
+    if ok && isstruct(info), a = strjoin([{info.Name}, tail], filesep); end
+end
+a = regexprep(a, '[\\/]+$', '');
 end
 
 function c = gitCommit(root)

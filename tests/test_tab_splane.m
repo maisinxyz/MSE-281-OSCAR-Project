@@ -5,7 +5,10 @@ function tests = test_tab_splane
 %   - the plotted pole and zero data equal poles_zeros output
 %   - motor subsystem shows the integrator pole at 0
 %   - switching the subsystem updates the table
-%   - the tab file contains no time integration (no 'ode45')
+%   - ta_engaged_required (m 1, k0 40, kc 40, c0 0.8): poles -0.4 +/- 8.935j, wn 8.944, zeta 0.04472, no zero
+%   - the tab builds and updates with no run yet (app.res empty) and every title carries a source label
+%   - the tab file contains no time integration and no physics (no 'ode45', no 'sqrt(k')
+%   Run: startup_oscar; runtests('tests/test_tab_splane.m')
 tests = functiontests(localfunctions);
 end
 
@@ -55,6 +58,34 @@ tc.verifyTrue(contains(api.ax.Title.String{2}, source_label('MODEL')), 'source l
 tc.verifyTrue(contains(api.ax.Title.String{2}, 'ta_caseC'), 'preset name missing from title');
 end
 
+function testEngagedRequiredPoles(tc)
+% TA engaged required preset: m 1, k0 + kc = 80, c0 = 0.8 -> poles -0.4 +/- j sqrt(80 - 0.16) (no cable damping, no zero)
+app = tc.TestData.app;
+api = setPreset(app, 'ta_engaged_required', 'engaged');
+rows = api.table.Data;
+tc.verifyTrue(any(strcmp(rows(:, 2), '-0.4 + 8.935j')), 'pole -0.4 + 8.935j missing');
+tc.verifyTrue(any(strcmp(rows(:, 2), '-0.4 - 8.935j')), 'pole -0.4 - 8.935j missing');
+tc.verifyTrue(any(strcmp(rows(:, 3), '8.944')), 'omega_n 8.944 missing');
+tc.verifyTrue(any(strcmp(rows(:, 4), '0.04472')), 'zeta 0.04472 missing');
+tc.verifyFalse(any(strcmp(rows(:, 1), 'zero')), 'the required engaged model has no zero');
+tc.verifyEmpty(findobj(api.ax, 'Tag', 'zeros'));
+end
+
+function testEmptyResultAndSourceLabels(tc)
+app = OscarTwinApp('Visible', 'off');
+cleanup = onCleanup(@() delete(app));
+tc.verifyEmpty(app.res);
+api = app.TabApi.splane;
+api.update();                                   % must not error with no run
+tc.verifyGreaterThan(size(api.table.Data, 1), 0);
+tc.verifyTrue(contains(api.ax.Title.String{2}, source_label('MODEL')));
+% illustrative Appendix A numbers must be labelled ILLUSTRATIVE, motor values ASSUMED
+api = setPreset(app, 'illustrative_appendixA', 'engaged');
+tc.verifyTrue(contains(api.ax.Title.String{2}, source_label('ILLUSTRATIVE')));
+api.dropdown.Value = 'motor'; api.dropdown.ValueChangedFcn(api.dropdown, []);
+tc.verifyTrue(contains(api.ax.Title.String{2}, source_label('MODEL_ASSUMED')));
+end
+
 function testMotorIntegratorPole(tc)
 app = tc.TestData.app;
 api = setPreset(app, 'ta_engaged_required', 'motor');
@@ -83,6 +114,7 @@ end
 function testNoTimeIntegrationInTab(tc)
 txt = fileread(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'app', 'tab_splane.m'));
 tc.verifyFalse(contains(txt, 'ode45'), 'the s-plane tab must not integrate; use poles_zeros');
+tc.verifyFalse(contains(txt, 'sqrt(k'), 'no physics formulas in the tab');
 end
 
 % ------------------------------------------------------------------ helpers

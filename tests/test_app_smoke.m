@@ -130,6 +130,7 @@ end
 noTabFailure(tc, app, 'load builtins');
 ds = api.loadBuiltin('partA_trial1');
 configure(app, 'Cart (OSCAR)', 'ta_partA_c4', 'Disengaged', 'Imported array (F)');
+app.UI.x0.Value = 0; app.UI.v0.Value = 0;   % the TA trial starts at rest; earlier tests leave x0 = 20 mm (gave 2.33 mm RMSE)
 app.UI.dur.Value = ds.t_s(end);
 tc.verifyTrue(app.run(), 'imported-array run failed');
 noTabFailure(tc, app, 'imported run');

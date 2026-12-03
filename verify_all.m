@@ -45,17 +45,28 @@ app.TabApi.frf.selectIo('X/Ym');
 app.TabApi.frf.select(1.4235);
 shots = {'twin', 'app_1_digital_twin'; 'time', 'app_2_time_response'; 'frf', 'app_3_frequency_response'; ...
     'splane', 'app_4_s_plane'; 'ident', 'app_5_system_identification'; 'data', 'app_6_experimental_data'};
+app.UIFigure.Visible = 'on';     % built hidden (no animation, no dialogs); shown only for the screenshots
+nShotFail = 0;
 for i = 1:size(shots, 1)
     app.TabGroup.SelectedTab = app.Tab.(shots{i, 1});
-    drawnow;
+    drawnow; pause(0.5);
     f = fullfile(figDir, [shots{i, 2} '.png']);
-    exportapp(app.UIFigure, f);
-    summary{end + 1} = sprintf('screenshot: %s', f); %#ok<AGROW>
+    try
+        exportapp(app.UIFigure, f);
+        summary{end + 1} = sprintf('screenshot: %s', f); %#ok<AGROW>
+    catch e
+        nShotFail = nShotFail + 1;
+        summary{end + 1} = sprintf('SCREENSHOT FAILED (%s): %s', shots{i, 2}, e.message); %#ok<AGROW>
+    end
 end
 
 fprintf('\n================ verify_all summary ================\n');
 fprintf('  %s\n', summary{:});
-fprintf('ALL CHECKS PASSED. Open the app with:  app = OscarTwinApp;\n');
+if nShotFail > 0
+    fprintf('Tests and demos passed; %d screenshot(s) failed (see above). Take them by hand if needed.\n', nShotFail);
+else
+    fprintf('ALL CHECKS PASSED. Open the app with:  app = OscarTwinApp;\n');
+end
 end
 
 function setCtl(ctl, val)

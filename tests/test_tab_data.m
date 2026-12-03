@@ -213,7 +213,8 @@ function testDataUntouchedAndNoOde45(tc)
 after = snapshot(fullfile(tc.TestData.root, 'data'));
 tc.verifyEqual(after, tc.TestData.before, 'data/ changed');
 src = fileread(fullfile(tc.TestData.root, 'app', 'tab_data.m'));
-tc.verifyFalse(contains(src, 'ode45'));
+% no ode45 CALL; the word itself is allowed (the export header says "ode45 solution of the model")
+tc.verifyEmpty(regexp(src, 'ode45\s*\(', 'once'), 'tab_data.m calls ode45');
 end
 
 function s = snapshot(folder)

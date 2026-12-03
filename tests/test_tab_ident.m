@@ -4,7 +4,7 @@ function tests = test_tab_ident
 %   TA trial 1 PO equals step_metrics (48.64 %), trial 2 says not applicable, X/F pointwise wn is
 %   8.944 at every row (zeta 0.2236), the X/Ym (Case C) table is flagged not valid and drifts, Delta k /
 %   Delta c say "not reliably identifiable", clipped runs are flagged, the section 9 table equals
-%   validation_table (>= 5 rows; skipped until analysis/validation_table.m exists), and the tab file holds
+%   validation_table (>= 5 rows), and the tab file holds
 %   no ODE, equations or log-decrement math (those stay in analysis/).
 %   Run: startup_oscar; runtests('tests/test_tab_ident.m')
 tests = functiontests(localfunctions);
@@ -132,15 +132,6 @@ tc.verifyEqual(height(D), numel(S));
 tc.verifyEqual(D.Properties.VariableNames, {'configuration', 'method', 'wn_text', 'zeta_text', 'evidence', 'source'});
 tc.verifyEqual(D.wn_text, {S.wn_text}');
 tc.verifyFalse(any(cellfun(@isempty, D.source)), 'every row needs a source label');
-end
-
-function testSection9MessageWhenMissing(tc)
-tc.assumeTrue(exist('validation_table', 'file') ~= 2, 'validation_table exists; message not shown');
-api = getApi(tc);
-tc.verifyEmpty(api.sec9);
-lbls = findall(tc.TestData.app.Tab.ident, 'Type', 'uilabel');
-txt = string({lbls.Text});
-tc.verifyTrue(any(contains(txt, 'validation_table not available')));
 end
 
 function testNoMathInTab(tc)

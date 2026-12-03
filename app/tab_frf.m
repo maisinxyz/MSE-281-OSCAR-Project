@@ -72,7 +72,7 @@ HINT = 'Pick an input/output pair, then click the curve to identify ωₙ and ζ
 % ---- state shared by the nested callbacks ----
 S = struct('io', 'X/F', 'p', [], 'F', [], 'sim', [], 'data', [], 'x', [], 'zetaEdited', false, ...
     'dataCache', struct(), 'st', struct(), 'useData', false, 'dIdx', [], 'orderLines', {{}}, ...
-    'dataMsg', '', 'caution', '', 'noSim', {{'normalized'}}, 'simFactors', [0.4 0.7 1 1.4 2.5]);
+    'orderShort', '-', 'dataMsg', '', 'caution', '', 'noSim', {{'normalized'}}, 'simFactors', [0.4 0.7 1 1.4 2.5]);
 
 % ---- layout: left controls (300 px) | right plots and readout ----
 parentTab.BackgroundColor = sty.page;
@@ -127,7 +127,7 @@ ui.refresh = uibutton(rRef, 'Text', 'Refresh from controls', ...
 ui_style('secondary', ui.refresh);
 
 % --- right column: title + hint (+ optional caution banner), plots, readout, details
-right = uigridlayout(g, [4 1], 'RowHeight', {48, '1x', 212, 0}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
+right = uigridlayout(g, [4 1], 'RowHeight', {48, '1x', 240, 0}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
     'RowSpacing', 12, 'BackgroundColor', sty.page);
 right.Layout.Row = 1; right.Layout.Column = 2;
 
@@ -163,7 +163,7 @@ ax_mag.XTickLabel = {};
 readCard = uipanel(right);
 ui_style('card', readCard);
 readCard.Layout.Row = 3;
-cardG = uigridlayout(readCard, [4 1], 'RowHeight', {20, 54, 62, 32}, 'ColumnWidth', {'1x'}, ...
+cardG = uigridlayout(readCard, [5 1], 'RowHeight', {20, 54, 62, 22, 28}, 'ColumnWidth', {'1x'}, ...
     'Padding', [14 10 14 10], 'RowSpacing', 6, 'BackgroundColor', sty.card);
 roHead = ui_style('label', cardG, '<b>Selected point</b>');
 roHead.Layout.Row = 1;
@@ -190,7 +190,11 @@ ui.ro_zeta = makeTile(tilesB, 4, '<i>ζ</i> estimate', ...
     'Damping ratio estimated at this single frequency. Hover for the full text.', sty.fontM);
 ui.ro_src = uilabel(cardG, 'Text', '-', 'FontSize', sty.fontS, 'FontColor', sty.muted, 'WordWrap', 'on', ...
     'VerticalAlignment', 'top');
-ui.ro_src.Layout.Row = 4;
+ui.ro_src.Layout.Row = 5;
+% always-visible one-line summary: likely order + whether the pointwise formulas apply (handout §8.4)
+ui.ro_sum = uilabel(cardG, 'Text', '-', 'FontSize', sty.fontS, 'FontColor', sty.ink, 'WordWrap', 'off', ...
+    'Tooltip', 'Likely model order and validity of the pointwise estimate. Full evidence and limits: Details card below.');
+ui.ro_sum.Layout.Row = 4;
 
 % details (collapsed): validity note | likely order
 secDet = ui_section(right, 4, 'Details: validity and likely order', false);
@@ -524,6 +528,7 @@ redraw();
         ui.ro_zeta.Text = reason; ui.ro_zeta.Tooltip = reason;
         ui.ro_wn.Tooltip = '';
         ui.ro_src.Text = '-';
+        ui.ro_sum.Text = '-';
     end
 
     function drawCurves()
@@ -704,6 +709,8 @@ redraw();
         end
         placeMarkers(x, magDisp, yph);
         updateOrder();
+        if pw.valid, vTxt = 'pointwise ζ, ωₙ valid (prototype)'; else, vTxt = 'pointwise ζ, ωₙ NOT valid for this pair'; end
+        ui.ro_sum.Text = sprintf('Likely order: %s   ·   %s   (details below)', S.orderShort, vTxt);
     end
 
     function placeMarkers(x, ymag, yphase)
@@ -776,6 +783,15 @@ redraw();
         end
         ui.order.Value = lines(:);
         S.orderLines = lines;
+        S.orderShort = '-';
+        try
+            hyp = oh.hypothesis;
+            c = find(hyp == ':', 1);                 % 'two poles and no zeros: two-pole model ...' -> first clause
+            if ~isempty(c), hyp = hyp(1:c-1); end
+            S.orderShort = hyp;
+        catch
+            if strcmp(io, 'normalized'), S.orderShort = 'second order (prototype by construction)'; end
+        end
     end
 
 % =============================================================== helpers

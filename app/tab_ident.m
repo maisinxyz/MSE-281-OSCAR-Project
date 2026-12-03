@@ -4,28 +4,31 @@ function api = tab_ident(app, parentTab) %#ok<INUSL>
 %
 %   This tab only DISPLAYS results computed by analysis/ functions (CLAUDE.md rule 5). Every number comes
 %   from load_lab1_peaks, fit_k_mextra, lab1_id_table, load_lab2_sim, step_metrics, load_lab2_summary,
-%   lab2_xym_points, pointwise_id, delta_kc and validation_table. Nothing is typed in and nothing is
+%   lab2_xym_points, pointwise_id, frf_theory (DC gains), delta_kc and validation_table. Nothing is typed in and nothing is
 %   identified here. The data are fixed files, so everything is computed once at build time; each loader is
 %   wrapped in try/catch, so a missing file shows "not available: <reason>" instead of breaking the app.
 %
-%   Sub-tabs (each: a source-label line, then a uitable):
-%     1 Lab 1 (REAL OSCAR 7)      raw vs offset-corrected peaks and zeta, clipped / D2 flags
-%     2 k / m_extra fit           fit_k_mextra with uncertainty bands, plot of 1/wn^2 vs load
-%     3 TA Part A step            step_metrics, trial 1 (c 4) and trial 2 (c 20), TA SIMULATION
-%     4 TA sweep pointwise        X/F (valid) and X/Ym (Case C data: flagged, numerator zero); no X/U data
-%     5 Delta k / Delta c         not reliably identifiable (delta_kc)
-%     6 Section 9 table           validation_table(): configuration | method | wn | zeta | evidence | source
+%   Layout: one scrollable column of collapsible cards (ui_section), grey page, white cards:
+%     1 Lab 1 (REAL OSCAR 7)         raw vs offset-corrected peaks and zeta; clipped rows highlighted (open)
+%     2 k and extra-mass fit         fit_k_mextra with uncertainty bands and a plot of 1/wn^2 vs load
+%     3 TA Part A step               step_metrics, trial 1 (c 4) and trial 2 (c 20), TA SIMULATION
+%     4 TA sweep pointwise           X/F (valid) and X/Ym (Case C data: flagged, numerator zero); no X/U data
+%     5 Delta k and Delta c          not reliably identifiable (delta_kc)
+%     6 Section 9 table              validation_table(): configuration | method | wn | zeta | evidence | source (open)
 %   The mixed-damping split and the LS fit are [EXT] and not built (REQ-first rule).
 %
 %   Inputs:  app (OscarTwinApp handle, not used: the data are fixed files), parentTab (uitab).
 %   Returned api fields: update (handle), tables (struct of uitable handles: lab1, fit, step, pwXF, pwXYm,
 %   dkc, sec9), results (analysis outputs used; field err holds the load error text per item), sec9 (the
-%   struct array validation_table returned, [] when unavailable).
+%   struct array validation_table returned, [] when unavailable), sections (struct of ui_section handles:
+%   lab1, fit, step, sweep, dkc, sec9).
 %   Units: SI inside analysis outputs; the displayed columns say mm, rad/s, N/m, kg, N*s/m. Input and output
 %   are named in every X/F and X/Ym table (rule 8: X/U = mm per PWM count, X/F = m per N, X/Ym = mm per mm).
+%   Table variable names stay the programmatic ones; only the ColumnName headers are made readable.
 %   Source: IMPLEMENTATION_PLAN.md section 11.1 (Tab 5), S6.7, S7.1; CLAUDE.md rules 5, 6, 7, 8, 9, 10.
 
 root = fileparts(fileparts(mfilename('fullpath')));
+S = ui_style();
 lblReal = source_label('REAL_OSCAR7');
 lblTA = source_label('TA_SIM');
 
@@ -41,100 +44,120 @@ R = struct(); E = struct();
 [R.sec9, E.sec9] = attempt(true, @() loadSec9(), '');
 R.err = E;
 
-% ------------------------------------------------------------------ layout
-outer = uigridlayout(parentTab, [1 1], 'Padding', 4);
-tg = uitabgroup(outer);
-ttl = {'1 Lab 1 (REAL OSCAR 7)', '2 k / m_extra fit', '3 TA Part A step', ...
-    '4 TA sweep pointwise', '5 Delta k / Delta c', '6 Section 9 table'};
-tabs = cell(1, 6);
-for i = 1:6
-    tabs{i} = uitab(tg, 'Title', ttl{i});
-end
+% ------------------------------------------------------------------ page: title + collapsible cards
+try parentTab.BackgroundColor = S.page; catch, end
+outer = uigridlayout(parentTab, [8 1], 'RowHeight', [{30, 20}, repmat({30}, 1, 6)], 'ColumnWidth', {'1x'}, ...
+    'Padding', [14 12 14 12], 'RowSpacing', 10, 'BackgroundColor', S.page);
+try outer.Scrollable = 'on'; catch, end
+hd = ui_style('label', outer, '<b>System identification</b>');
+hd.Layout.Row = 1; hd.FontSize = S.fontL;
+hh = ui_style('hint', outer, 'Computed from the lab files by the analysis functions. Each card names its data source.');
+hh.Layout.Row = 2; hh.WordWrap = 'off';
+
 tbl = struct();
+secs = struct();
 
 % ---- 1 Lab 1
+sc = ui_section(outer, 3, 'Lab 1 · real OSCAR 7, free response (ζ and ωₙ per run)', true);
+secs.lab1 = sc;
 if ~isempty(R.T1)
     [d1, n1] = lab1Data(R);
-    spec = [rowText(['Source: ' lblReal '. Peaks hand-transcribed; timing resolution ' ...
-        sprintf('%.3f s', R.L1.t_resolution_s) '. RAW = measured from sensor zero (what the Lab 1 report used, zeta biased low). ' ...
-        sprintf('CORRECTED = rest level removed. Clipped first peaks (%.2f mm ceiling) bias zeta low; D2 uses the Fig 9 values.', R.L1.clip_level_mm)], 62); ...
-        rowTable('lab1', d1, n1, '1x'); ...
-        rowText(['Lab 1 numbers come from lab1_id_table / log_decrement. Each configuration was released once. ' ...
-        'Amplitude-dependent zeta (dry friction) means one zeta per run is a summary, not a constant.'], 40)];
+    addNote(sc, sprintf('Source: %s. Peaks read by hand, timing resolution %.3f s. Each configuration was released once.', ...
+        lblReal, R.L1.t_resolution_s), 34, 'muted', false);
+    addNote(sc, sprintf(['<i>ζ</i> raw uses the peaks measured from sensor zero (as in the Lab 1 report); <i>ζ</i> corrected removes the rest level. ' ...
+        'Highlighted rows have a clipped first peak (%.2f mm ceiling), which biases <i>ζ</i> low. D2 uses the Fig 9 values.'], ...
+        R.L1.clip_level_mm), 50, 'warn', true);
+    tbl.lab1 = addTable(sc, d1, n1, tblH(height(d1), 120), ...
+        'Amplitude-dependent ζ (dry friction): one ζ per run is a summary, not a constant.');
+    tintRows(tbl.lab1, find(d1.clipped), S.warnSoft);
 else
-    spec = unavailable('Lab 1 identification', firstErr(E.L1, E.fk, E.T1), lblReal);
+    addNote(sc, unavailable('Lab 1 identification', firstErr(E.L1, E.fk, E.T1), lblReal), 50, 'warn', false);
 end
-tbl = buildPage(tabs{1}, spec, tbl);
 
-% ---- 2 k / m_extra fit
+% ---- 2 k and extra mass fit
+sc = ui_section(outer, 4, 'Lab 1 · stiffness k and extra mass fit', false);
+secs.fit = sc;
 if ~isempty(R.fk)
     [d2, n2] = fitData(R);
-    spec = [rowText(['Source: ' lblReal ' (small-spring runs ' strjoin(R.fk.used_trials, ', ') '). Fit of 1/wn^2 = (m_load + m_extra)/k, ' ...
-        'least squares. Band: one run''s Td moved by +/-' sprintf('%.3f', R.L1.t_resolution_s) ' s at a time; worst case = all combinations.'], 48); ...
-        rowTable('fit', d2, n2, 150); ...
-        rowPlot(@(ax) plotFit(ax, R), '1x')];
+    addNote(sc, sprintf(['Source: %s (small-spring runs %s). Least-squares fit of 1/ωₙ² = (m load + m extra)/k. ' ...
+        'Band: one run''s Td moved by ±%.3f s at a time; worst case = all combinations.'], ...
+        lblReal, strjoin(R.fk.used_trials, ', '), R.L1.t_resolution_s), 50, 'muted', false);
+    tbl.fit = addTable(sc, d2, n2, tblH(size(d2, 1), 120), 'Bands show how far the fit moves if the time reading is off by one resolution step.');
+    rg = sc.addRow(270, {'1x'});
+    ax = uiaxes(rg);
+    ui_style('axes', ax);
+    plotFit(ax, R);
 else
-    spec = unavailable('k / m_extra fit', firstErr(E.L1, E.fk), lblReal);
+    addNote(sc, unavailable('k / m_extra fit', firstErr(E.L1, E.fk), lblReal), 50, 'warn', false);
 end
-tbl = buildPage(tabs{2}, spec, tbl);
 
-% ---- 3 TA Part A
+% ---- 3 TA Part A step
+sc = ui_section(outer, 5, 'Lab 2 · TA step response (Part A)', false);
+secs.step = sc;
 if ~isempty(R.partA)
     [d3, n3] = stepData(R);
-    spec = [rowText(['Source: ' lblTA '. Part A is a direct-force step (Case A, input F [N], output cart x) on a two-spring cart, ' ...
-        'NOT the motor-engaged OSCAR 7. PO, zeta and wn are reported only where step_metrics says they are valid.'], 48); ...
-        rowTable('step', d3, n3, 110); ...
-        rowText('Rise and settling times exist without overshoot; zeta and wn do not. A monotonic response does not prove overdamping.', 40)];
+    addNote(sc, sprintf(['Source: %s. Direct-force step (Case A: input F in N, output cart x) on a two-spring cart, not the motor-engaged OSCAR 7. ' ...
+        'Overshoot, ζ and ωₙ are shown only where the step metrics say they are valid.'], lblTA), 50, 'muted', false);
+    tbl.step = addTable(sc, d3, n3, tblH(size(d3, 1), 110), ...
+        'Rise and settling times exist without overshoot; ζ and ωₙ do not. A monotonic response does not prove overdamping.');
 else
-    spec = unavailable('TA Part A step metrics', E.partA, lblTA);
+    addNote(sc, unavailable('TA Part A step metrics', E.partA, lblTA), 50, 'warn', false);
 end
-tbl = buildPage(tabs{3}, spec, tbl);
 
 % ---- 4 TA sweep pointwise
+sc = ui_section(outer, 6, 'Lab 2 · TA frequency sweep, pointwise ζ and ωₙ', false);
+secs.sweep = sc;
 if ~isempty(R.xf)
-    [d4, n4] = pwData(R.xf.SF.f_Hz, R.xf.pw, {});
-    spec = [rowText(['X/F sweep (input force F [N], output cart x [m]). Source: ' lblTA '. H0 = 1/k0. Valid: the cart is the ' ...
-        '2nd-order prototype, so wn and zeta come out the same at every frequency (the TA setting).'], 48); ...
-        rowTable('pwXF', d4, n4, '1x')];
+    [d4, n4] = pwData(R.xf.SF.f_Hz, R.xf.pw, {}, 'Gain |H| (m/N)');
+    addNote(sc, sprintf(['X/F sweep (input force F in N, output cart x in m). Source: %s. Valid: the cart is the 2nd-order prototype, ' ...
+        'so ωₙ and ζ come out the same at every frequency (the TA setting).'], lblTA), 50, 'muted', false);
+    tbl.pwXF = addTable(sc, d4, n4, tblH(height(d4), 120), 'H0 = 1/k₀. Pointwise formulas hold for the normalized 2nd-order prototype only.');
 else
-    spec = unavailable('X/F pointwise table', E.xf, lblTA);
+    addNote(sc, unavailable('X/F pointwise table', E.xf, lblTA), 50, 'warn', false);
 end
 if ~isempty(R.xy)
-    [d5, n5] = pwData(R.xy.D.f_Hz, R.xy.pwYc, R.xy.D.method);
-    spec = [spec; rowText(['X/Ym sweep (input motor-side displacement Ym [mm], output cart x [mm], gain mm/mm). Source: ' lblTA ' (Case C, cable damping cm present). ' ...
-        'FLAGGED NOT VALID: the numerator (cm s + kc) has a zero, so these pointwise numbers drift with frequency and are NOT identified parameters. ' ...
-        'First reason: ' R.xy.pwYc.reason{1}], 62); ...
-        rowTable('pwXYm', d5, n5, '1x')];
+    [d5, n5] = pwData(R.xy.D.f_Hz, R.xy.pwYc, R.xy.D.method, 'Gain |H| (mm/mm)');
+    addNote(sc, sprintf(['X/Ym sweep (input motor-side displacement Ym in mm, output cart x in mm). Source: %s, Case C (cable damping present). ' ...
+        'FLAGGED NOT VALID: the numerator has a zero, so these numbers drift with frequency and are not identified parameters. ' ...
+        'First reason: %s'], lblTA, R.xy.pwYc.reason{1}), 66, 'warn', false);
+    tbl.pwXYm = addTable(sc, d5, n5, tblH(height(d5), 120), 'Not valid as parameters: every row is flagged not reliably identifiable.');
+    tintRows(tbl.pwXYm, 1:height(d5), S.warnSoft);
 else
-    spec = [spec; unavailable('X/Ym pointwise table', E.xy, lblTA)];
+    addNote(sc, unavailable('X/Ym pointwise table', E.xy, lblTA), 50, 'warn', false);
 end
-spec = [spec; rowText('No X/U (PWM to displacement) data exists, so no X/U pointwise table: not reliably identifiable (no PWM data).', 28)];
-tbl = buildPage(tabs{4}, spec, tbl);
+addNote(sc, 'No X/U (PWM to displacement) data exists, so there is no X/U table: not reliably identifiable (no PWM data).', 34, 'muted', false);
 
-% ---- 5 Delta k / Delta c
+% ---- 5 Delta k and Delta c
+sc = ui_section(outer, 7, 'Engaged vs disengaged · Δk and Δc', false);
+secs.dkc = sc;
 if ~isempty(R.dkc)
     [d6, n6] = dkcData(R);
-    spec = [rowText('Engaged minus disengaged change of OSCAR 7 stiffness and damping (handout section 9 asks for it).', 28); ...
-        rowTable('dkc', d6, n6, 120); ...
-        rowText(['Reason: ' R.dkc.reason ' ' R.dkc.ta_note ' (' R.dkc.ta_label ')'], 80)];
+    addNote(sc, 'Engaged minus disengaged change of OSCAR 7 stiffness and damping (handout section 9 asks for it).', 24, 'muted', false);
+    tbl.dkc = addTable(sc, d6, n6, tblH(size(d6, 1), 110), 'The TA values are simulator settings, not results.');
+    tintRows(tbl.dkc, 1:size(d6, 1), S.warnSoft);
+    addNote(sc, ['Reason: ' R.dkc.reason ' ' R.dkc.ta_note ' (' R.dkc.ta_label ')'], 66, 'muted', false);
 else
-    spec = unavailable('Delta k / Delta c', E.dkc, lblTA);
+    addNote(sc, unavailable('Δk and Δc', E.dkc, lblTA), 50, 'warn', false);
 end
-tbl = buildPage(tabs{5}, spec, tbl);
 
 % ---- 6 Section 9
+sc = ui_section(outer, 8, '§9 · parameter comparison table', true);
+secs.sec9 = sc;
 [d9, n9, msg9] = sec9Table(R.sec9, E.sec9);
-spec = rowText(['Handout section 9 comparison, from analysis/validation_table.m: identified values are results, never inputs. ' ...
-    'Each row names its source (REAL OSCAR 7 / TA SIMULATION / MODEL / ASSUMED / ILLUSTRATIVE).'], 48);
+addNote(sc, 'Handout section 9 comparison. Identified values are results, never inputs; each row names its source.', 24, 'muted', false);
 if ~isempty(msg9)
-    spec = [spec; rowText(msg9, 28)];
+    addNote(sc, msg9, 34, 'warn', false);
 end
-spec = [spec; rowTable('sec9', d9, n9, '1x'); ...
-    rowText(['[EXT] Mixed-damping split (c0 viscous + Coulomb Fc) and LS fit: EXT, not built (REQ-first rule). ' ...
-    'Models used for comparison: ' source_label('MODEL') ' presets built from these identified values.'], 40)];
-tbl = buildPage(tabs{6}, spec, tbl);
+if isempty(d9)
+    h9 = 60;
+else
+    h9 = tblH(height(d9), 140);
+end
+tbl.sec9 = addTable(sc, d9, n9, h9, 'Sources: REAL OSCAR 7, TA SIMULATION, MODEL, ASSUMED or ILLUSTRATIVE.');
+addNote(sc, ['[EXT] Mixed-damping split (c₀ viscous + Coulomb Fc) and LS fit are extensions, not built (REQ-first rule). ' ...
+    'Comparison models: ' source_label('MODEL') ' presets built from these identified values.'], 34, 'muted', false);
 
-api = struct('update', @update, 'tables', tbl, 'results', R, 'sec9', R.sec9);
+api = struct('update', @update, 'tables', tbl, 'results', R, 'sec9', R.sec9, 'sections', secs);
 
     function update()
         % Nothing to refresh: every table is built from fixed data files (they do not depend on the last run).
@@ -173,14 +196,16 @@ function X = loadXF()
 pA = oscar_params('ta_partA_c4');
 SF = load_lab2_summary('XF');
 H = SF.gain_m_per_N .* exp(1i*deg2rad(SF.phase_deg));   % assemble complex H from magnitude and phase (no physics)
-X = struct('SF', SF, 'pw', pointwise_id(H, SF.w_rad_s, 1/pA.k0, 'X/F'));
+Fref = frf_theory(pA, 1, 'X/F');                         % DC gain 1/k0 from frf_theory (no formula here)
+X = struct('SF', SF, 'pw', pointwise_id(H, SF.w_rad_s, Fref.H0, 'X/F'));
 end
 
 function X = loadXYm()
 % X/Ym points (mm/mm). Flagged ioType 'X/Ym_caseC' (data have the cm zero); 'X/Ym' kept for comparison only.
 pR = oscar_params('ta_engaged_required');
 D = lab2_xym_points();
-H0 = pR.kc/(pR.k0 + pR.kc);                              % DC gain of the required model, X/Ym
+Fref = frf_theory(pR, 1, 'X/Ym');                        % DC gain kc/(k0 + kc) of the required model, from frf_theory
+H0 = Fref.H0;
 X = struct('D', D, 'pwY', pointwise_id(D.H, D.w_rad_s, H0, 'X/Ym'), ...
     'pwYc', pointwise_id(D.H, D.w_rad_s, H0, 'X/Ym_caseC'));
 end
@@ -194,9 +219,9 @@ end
 S = validation_table();
 end
 
-% ====================================================================== page builder
-function spec = unavailable(what, why, lbl)
-spec = rowText(['Source: ' lbl '. ' what ' not available: ' why], 60);
+% ====================================================================== page helpers
+function txt = unavailable(what, why, lbl)
+txt = ['Source: ' lbl '. ' what ' not available: ' why];
 end
 
 function e = firstErr(varargin)
@@ -207,40 +232,47 @@ for i = 1:nargin
 end
 end
 
-function r = rowText(str, h),        r = {'text', str, h, '', ''}; end
-function r = rowTable(key, d, n, h), r = {'table', key, d, n, h}; end
-function r = rowPlot(fcn, h),        r = {'plot', '', fcn, h, ''}; end
-
-function tbl = buildPage(tab, spec, tbl)
-% spec rows: {'text', str, height, ~, ~} | {'table', key, data, names, height} | {'plot', key, fcn, height, ~}
-n = size(spec, 1);
-heights = cell(1, n);
-for i = 1:n
-    switch spec{i, 1}
-        case 'text',  heights{i} = spec{i, 3};
-        case 'table', heights{i} = spec{i, 5};
-        case 'plot',  heights{i} = spec{i, 4};
-    end
-end
-g = uigridlayout(tab, [n 1], 'RowHeight', heights, 'Padding', 6);
-for i = 1:n
-    switch spec{i, 1}
-        case 'text'
-            lb = uilabel(g, 'Text', spec{i, 2}, 'WordWrap', 'on', 'FontWeight', 'bold');
-            lb.VerticalAlignment = 'top';
-        case 'table'
-            tbl.(spec{i, 2}) = mktable(g, spec{i, 3}, spec{i, 4});
-        case 'plot'
-            ax = uiaxes(g);
-            spec{i, 3}(ax);
-    end
-end
+function h = tblH(n, minH)
+% Pixel height of a table with n data rows: header + rows, at least minH, at most 340 (then it scrolls).
+h = min(340, max(minH, 44 + 24*n));
 end
 
-function t = mktable(g, data, names)
-t = uitable(g, 'Data', data, 'ColumnName', names, 'RowName', {});
-t.ColumnWidth = colWidths(data, names);
-t.FontSize = 11;
+function addNote(sec, txt, h, kind, isHtml)
+% One wrapped text line block inside a card. kind 'muted' (grey) or 'warn' (amber). isHtml only for static text
+% with sub/italics (data-derived text is always plain, so characters like < cannot be misread as tags).
+S = ui_style();
+rg = sec.addRow(h, {'1x'});
+if isHtml
+    lb = ui_style('label', rg, txt);
+    lb.FontSize = S.fontS; lb.WordWrap = 'on';
+else
+    lb = ui_style('hint', rg, txt);
+end
+lb.VerticalAlignment = 'top';
+if strcmp(kind, 'warn'), lb.FontColor = S.warn; else, lb.FontColor = S.muted; end
+end
+
+function t = addTable(sec, data, names, h, tip)
+% Striped, borderless-looking uitable filling a card row. Data keeps its programmatic variable names.
+S = ui_style();
+rg = sec.addRow(h, {'1x'});
+t = uitable(rg, 'Data', data, 'ColumnName', names, 'RowName', {});
+t.FontSize = S.fontS;
+try t.RowStriping = 'on'; catch, end
+try t.BackgroundColor = [1 1 1; 0.955 0.965 0.98]; catch, end
+try t.ForegroundColor = S.ink; catch, end
+try t.ColumnWidth = colWidths(data, names); catch, end
+try t.Tooltip = tip; catch, end
+end
+
+function tintRows(t, rows, color)
+% Highlight whole rows (clipped runs, not-valid data) with a soft background.
+if isempty(rows), return, end
+try
+    addStyle(t, uistyle('BackgroundColor', color), 'row', rows(:)');
+catch
+    % styling is cosmetic only; the flag text columns carry the same information
+end
 end
 
 function w = colWidths(data, names)
@@ -248,24 +280,29 @@ function w = colWidths(data, names)
 n = numel(names);
 w = cell(1, n);
 for j = 1:n
-    if istable(data), col = data.(j); else, col = data(:, j); end
-    if islogical(col)
-        L = 5;
-    elseif isnumeric(col)
-        L = 8;
-    else
-        L = 8;
-        s = string(col);
-        if ~isempty(s), L = max(strlength(s), [], 'omitnan'); end
+    L = 8;
+    try
+        if istable(data), col = data.(j); else, col = data(:, j); end
+        if islogical(col)
+            L = 6;
+        elseif isnumeric(col)
+            L = 8;
+        else
+            s = string(col);
+            if ~isempty(s), L = max(strlength(s), [], 'omitnan'); end
+        end
+    catch
+        L = 14;
     end
-    L = max([L, strlength(string(names{j}))*0.8]);
-    w{j} = max(80, min(round(7*L)+12, 460));
+    L = max([L, strlength(string(names{j}))*0.9]);
+    w{j} = max(72, min(round(7*L)+14, 460));
 end
 end
 
 % ====================================================================== table contents
 function [d, names] = lab1Data(R)
 % Per run: peaks raw / corrected as text, numeric zeta, wd, wn columns taken from lab1_id_table.
+% names = programmatic variable names (tests read them); the headers shown to the user are set in colNames below.
 T = R.T1;
 names = {'trial', 'load_kg', 'springs', 'peaks_raw_mm', 'rest_mm', 'peaks_corr_mm', 'Td_s', 'wd_rad_s', ...
     'zeta_raw', 'zeta_corr', 'wn_raw_rad_s', 'wn_corr_rad_s', 'clipped', 'rest_approx', 'flags'};
@@ -280,36 +317,42 @@ for i = 1:n
 end
 d = table(T.trial, T.load_kg, T.springs, pr, rest, pc, T.Td_s, T.wd_rad_s, T.zeta_raw, T.zeta_corr, ...
     T.wn_raw_rad_s, T.wn_corr_rad_s, clipped, approx, T.flags, 'VariableNames', names);
+% the display headers replace the variable names in the uitable (the Data table keeps its variable names)
+names = {'Run', 'Load (kg)', 'Springs', 'Raw peaks (mm)', 'Rest level (mm)', 'Corrected peaks (mm)', ...
+    'Period Td (s)', 'Damped freq. (rad/s)', 'ζ raw', 'ζ corrected', 'ωₙ raw (rad/s)', 'ωₙ corrected (rad/s)', ...
+    'Clipped peak', 'Rest approx.', 'Flags'};
 end
 
 function [d, names] = fitData(R)
 fk = R.fk;
-names = {'quantity', 'value', 'units', 'band one run at a time', 'band worst case', 'two-point fits (range)', 'note'};
-rng2 = @(v) sprintf('%.4g to %.4g', min(v), max(v));
+names = {'Quantity', 'Value', 'Units', 'Band, one run at a time', 'Band, worst case', 'Two-point fits (range)', 'Note'};
+rng2 = @(v) sprintf('%.3f to %.3f', min(v), max(v));
 d = { ...
-    'k_small (small-spring pair)', fk.k_small, 'N/m', rng2(fk.k_band), rng2(fk.k_band_worst), rng2(fk.two_point.k), 'REAL OSCAR 7, offset-corrected zeta'; ...
-    'm_extra (cart + fixtures)', fk.m_extra, 'kg', rng2(fk.m_extra_band), rng2(fk.m_extra_band_worst), rng2(fk.two_point.m_extra), 'three runs, two parameters'; ...
-    ['k0_medium (' fk.medium_trial ', 1.2 kg load)'], fk.k0_medium, 'N/m', rng2(fk.k0_band), rng2(fk.k0_band_worst), '-', 'uses fitted m_extra'; ...
-    ['wn_medium (' fk.medium_trial ')'], fk.wn_medium, 'rad/s', '-', '-', '-', 'offset-corrected'; ...
-    ['zeta_medium (' fk.medium_trial ')'], fk.zeta_medium, '-', '-', '-', '-', 'offset-corrected, amplitude-dependent'};
+    'k, small-spring pair', fk.k_small, 'N/m', rng2(fk.k_band), rng2(fk.k_band_worst), rng2(fk.two_point.k), 'REAL OSCAR 7, offset-corrected ζ'; ...
+    'm extra (cart + fixtures)', fk.m_extra, 'kg', rng2(fk.m_extra_band), rng2(fk.m_extra_band_worst), rng2(fk.two_point.m_extra), 'three runs, two parameters'; ...
+    ['k₀ medium (' fk.medium_trial ', 1.2 kg load)'], fk.k0_medium, 'N/m', rng2(fk.k0_band), rng2(fk.k0_band_worst), '-', 'uses fitted m extra'; ...
+    ['ωₙ medium (' fk.medium_trial ')'], fk.wn_medium, 'rad/s', '-', '-', '-', 'offset-corrected'; ...
+    ['ζ medium (' fk.medium_trial ')'], fk.zeta_medium, '-', '-', '-', '-', 'offset-corrected, amplitude-dependent'};
 end
 
 function plotFit(ax, R)
 % Plots the runs and the straight line returned by fit_k_mextra (slope 1/k_small, intercept m_extra/k_small).
+S = ui_style();
 fk = R.fk; pr = fk.per_run;
 hold(ax, 'on'); grid(ax, 'on');
 y = 1 ./ pr.wn_corr_rad_s.^2;
-plot(ax, pr.load_kg, y, 'o', 'MarkerFaceColor', [0.85 0.33 0.1], 'DisplayName', ['runs (' source_label('REAL_OSCAR7') ')']);
+plot(ax, pr.load_kg, y, 'o', 'MarkerFaceColor', S.data, 'MarkerEdgeColor', S.data, ...
+    'DisplayName', ['runs (' source_label('REAL_OSCAR7') ')']);
 xl = [0, max(pr.load_kg)*1.1];
-plot(ax, xl, (xl + fk.m_extra)/fk.k_small, '-', 'LineWidth', 1.4, 'DisplayName', 'least-squares fit (fit_k_mextra)');
+plot(ax, xl, (xl + fk.m_extra)/fk.k_small, '-', 'Color', S.accent, 'LineWidth', 1.6, 'DisplayName', 'least-squares fit');
 xlabel(ax, 'load mass (kg)'); ylabel(ax, '1/\omega_n^2 (s^2/rad^2)');
-title(ax, ['1/\omega_n^2 vs load, small springs  [' source_label('REAL_OSCAR7') ']'], 'FontSize', 11);
+title(ax, ['1/\omega_n^2 vs load, small springs  [' source_label('REAL_OSCAR7') ']'], 'FontSize', S.fontS);
 legend(ax, 'Location', 'northwest');
 end
 
 function [d, names] = stepData(R)
-names = {'trial', 'c_N_s_m', 'source', 'PO_pct', 'tp_s', 'Td_s', 'zeta1', 'wn1_rad_s', 'rise_10_90_s', ...
-    'settling_2pct_s', 'note'};
+names = {'Trial', 'Damper c (N·s/m)', 'Source', 'Overshoot (%)', 'Peak time (s)', 'Period Td (s)', 'ζ', 'ωₙ (rad/s)', ...
+    'Rise 10–90% (s)', 'Settling 2% (s)', 'Note'};
 n = numel(R.partA);
 d = cell(n, numel(names));
 for i = 1:n
@@ -319,25 +362,27 @@ for i = 1:n
         po = sm.PO; tp = sm.tp; td = sm.Td; z = sm.zeta1; wn = sm.wn1;
     else
         po = NaN; tp = NaN; td = NaN; z = NaN; wn = NaN;
-        if isempty(note), note = 'PO, zeta, wn not applicable'; end
+        if isempty(note), note = 'Overshoot, ζ and ωₙ not applicable'; end
     end
     d(i, :) = {i, R.partA(i).c, source_label('TA_SIM'), po, tp, td, z, wn, sm.rise_10_90, sm.settling_2pct, note};
 end
 end
 
-function [d, names] = pwData(f_Hz, pw, method)
-names = {'f_Hz', 'M', 'phase_deg', '1 - a', 'wn_rad_s', 'zeta', 'note'};
+function [d, names] = pwData(f_Hz, pw, method, gainName)
+% Data table keeps the programmatic variable names; the returned names are the headers shown.
+vn = {'f_Hz', 'M', 'phase_deg', 'one_minus_a', 'wn_rad_s', 'zeta', 'note'};
 n = numel(f_Hz);
 note = cell(n, 1);
 for i = 1:n
     note{i} = pw.reason{i};
     if ~isempty(method), note{i} = strtrim([note{i} ' | ' method{i}]); end
 end
-d = table(f_Hz(:), pw.M(:), pw.phi_deg(:), pw.one_minus_a(:), pw.wn(:), pw.zeta(:), note, 'VariableNames', names);
+d = table(f_Hz(:), pw.M(:), pw.phi_deg(:), pw.one_minus_a(:), pw.wn(:), pw.zeta(:), note, 'VariableNames', vn);
+names = {'Frequency (Hz)', gainName, 'Phase (°)', '1 − a', 'ωₙ (rad/s)', 'ζ', 'Note'};
 end
 
 function [d, names] = dkcData(R)
-names = {'quantity', 'units', 'OSCAR 7 value', 'status', 'TA setting (reference only)'};
+names = {'Quantity', 'Units', 'OSCAR 7 value', 'Status', 'TA setting (reference only)'};
 k = R.dkc;
 ta = [k.ta_setting_dk, k.ta_setting_dc];
 d = cell(2, 5);
@@ -349,7 +394,9 @@ end
 
 function [d, names, msg] = sec9Table(S, err)
 % Section 9 table = struct2table of validation_table's rows (selected text columns only).
-names = {'configuration', 'method', 'wn_text', 'zeta_text', 'evidence', 'source'};
+% Variable names are kept in Data (tests compare them); the headers shown are the readable names returned.
+vn = {'configuration', 'method', 'wn_text', 'zeta_text', 'evidence', 'source'};
+names = {'Configuration', 'Method', 'ωₙ', 'ζ', 'Evidence', 'Source'};
 d = cell(0, numel(names));
 msg = '';
 if isempty(S)
@@ -364,7 +411,7 @@ if isempty(S)
 end
 try
     T = struct2table(S(:));
-    d = T(:, names);
+    d = T(:, vn);
 catch ME
     msg = ['§9 table: validation_table output not in the expected format: ' ME.message];
 end

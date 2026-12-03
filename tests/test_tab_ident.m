@@ -4,7 +4,7 @@ function tests = test_tab_ident
 %   TA trial 1 PO equals step_metrics (48.64 %), trial 2 says not applicable, X/F pointwise wn is
 %   8.944 at every row (zeta 0.2236), the X/Ym (Case C) table is flagged not valid and drifts, Delta k /
 %   Delta c say "not reliably identifiable", clipped runs are flagged, the section 9 table equals
-%   validation_table (>= 5 rows), and the tab file holds
+%   validation_table (>= 5 rows), the page is six collapsible cards, and the tab file holds
 %   no ODE, equations or log-decrement math (those stay in analysis/).
 %   Run: startup_oscar; runtests('tests/test_tab_ident.m')
 tests = functiontests(localfunctions);
@@ -30,7 +30,13 @@ api = getApi(tc);
 tc.verifyTrue(isstruct(api) && isa(api.update, 'function_handle'), 'tab did not build (placeholder shown)');
 api.update();
 tc.verifyEqual(sort(fieldnames(api.tables))', sort({'lab1', 'fit', 'step', 'pwXF', 'pwXYm', 'dkc', 'sec9'}));
-tc.verifyEqual(numel(tc.TestData.app.Tab.ident.Children.Children.Children), 6, 'expected 6 sub-tabs');
+% the tab is one scrollable column of collapsible cards (ui_section): six cards, Lab 1 and section 9 open
+tc.verifyEqual(sort(fieldnames(api.sections))', sort({'lab1', 'fit', 'step', 'sweep', 'dkc', 'sec9'}));
+for f = fieldnames(api.sections)'
+    tc.verifyTrue(isa(api.sections.(f{1}).panel, 'matlab.ui.container.Panel'), ['card missing: ' f{1}]);
+end
+tc.verifyTrue(api.sections.lab1.isOpen() && api.sections.sec9.isOpen());
+tc.verifyFalse(api.sections.fit.isOpen());
 end
 
 function testNoLoadErrors(tc)

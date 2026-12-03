@@ -1,7 +1,8 @@
 function tests = test_tab_splane
 %TEST_TAB_SPLANE  S6.6 verify: the s-Plane tab builds, its table and plot equal analysis/poles_zeros.
 %   - the tab builds inside OscarTwinApp (hidden figure)
-%   - ta_caseC preset: pole -1 +/- 8.888j (wn 8.944, zeta 0.1118) and zero at -33.33 in the table
+%   - table columns: Type, Re, Im, wn, zeta, wd (fixed decimals: 3, or 4 for zeta)
+%   - ta_caseC preset: pole -1 +/- 8.888j (wn 8.944, zeta 0.1118) and zero at -33.333 in the table
 %   - the plotted pole and zero data equal poles_zeros output
 %   - motor subsystem shows the integrator pole at 0
 %   - switching the subsystem updates the table
@@ -28,6 +29,7 @@ api = app.TabApi.splane;
 tc.verifyTrue(isstruct(api) && isfield(api, 'update') && isa(api.update, 'function_handle'));
 tc.verifyTrue(isa(api.ax, 'matlab.ui.control.UIAxes'));
 tc.verifyTrue(isa(api.table, 'matlab.ui.control.Table'));
+tc.verifyTrue(isa(api.note, 'matlab.ui.control.Label') && isa(api.source, 'matlab.ui.control.Label'));
 tc.verifyEqual(app.Tab.splane.Title, 's-Plane');
 end
 
@@ -35,11 +37,11 @@ function testCaseCTable(tc)
 app = tc.TestData.app;
 api = setPreset(app, 'ta_caseC', 'caseC');
 rows = api.table.Data;
-tc.verifyTrue(any(contains(rows(:, 2), '-1 + 8.888j')), 'pole -1 + 8.888j missing');
-tc.verifyTrue(any(contains(rows(:, 2), '-1 - 8.888j')), 'pole -1 - 8.888j missing');
-tc.verifyTrue(any(strcmp(rows(:, 3), '8.944')), 'omega_n 8.944 missing');
-tc.verifyTrue(any(strcmp(rows(:, 4), '0.1118')), 'zeta 0.1118 missing');
-tc.verifyTrue(any(strcmp(rows(:, 2), '-33.33')), 'zero at -33.33 missing');
+tc.verifyTrue(any(strcmp(rows(:, 2), '-1.000') & strcmp(rows(:, 3), '8.888')), 'pole -1 + 8.888j missing');
+tc.verifyTrue(any(strcmp(rows(:, 2), '-1.000') & strcmp(rows(:, 3), '-8.888')), 'pole -1 - 8.888j missing');
+tc.verifyTrue(any(strcmp(rows(:, 4), '8.944')), 'omega_n 8.944 missing');
+tc.verifyTrue(any(strcmp(rows(:, 5), '0.1118')), 'zeta 0.1118 missing');
+tc.verifyTrue(any(strcmp(rows(:, 1), 'zero') & strcmp(rows(:, 2), '-33.333')), 'zero at -33.333 missing');
 tc.verifyTrue(any(strcmp(rows(:, 1), 'zero')));
 end
 
@@ -63,10 +65,10 @@ function testEngagedRequiredPoles(tc)
 app = tc.TestData.app;
 api = setPreset(app, 'ta_engaged_required', 'engaged');
 rows = api.table.Data;
-tc.verifyTrue(any(strcmp(rows(:, 2), '-0.4 + 8.935j')), 'pole -0.4 + 8.935j missing');
-tc.verifyTrue(any(strcmp(rows(:, 2), '-0.4 - 8.935j')), 'pole -0.4 - 8.935j missing');
-tc.verifyTrue(any(strcmp(rows(:, 3), '8.944')), 'omega_n 8.944 missing');
-tc.verifyTrue(any(strcmp(rows(:, 4), '0.04472')), 'zeta 0.04472 missing');
+tc.verifyTrue(any(strcmp(rows(:, 2), '-0.400') & strcmp(rows(:, 3), '8.935')), 'pole -0.4 + 8.935j missing');
+tc.verifyTrue(any(strcmp(rows(:, 2), '-0.400') & strcmp(rows(:, 3), '-8.935')), 'pole -0.4 - 8.935j missing');
+tc.verifyTrue(any(strcmp(rows(:, 4), '8.944')), 'omega_n 8.944 missing');
+tc.verifyTrue(any(strcmp(rows(:, 5), '0.0447')), 'zeta 0.0447 missing');
 tc.verifyFalse(any(strcmp(rows(:, 1), 'zero')), 'the required engaged model has no zero');
 tc.verifyEmpty(findobj(api.ax, 'Tag', 'zeros'));
 end
@@ -90,8 +92,8 @@ function testMotorIntegratorPole(tc)
 app = tc.TestData.app;
 api = setPreset(app, 'ta_engaged_required', 'motor');
 rows = api.table.Data;
-tc.verifyTrue(any(strcmp(rows(:, 2), '0')), 'integrator pole at 0 missing');
-tc.verifyTrue(any(strcmp(rows(:, 4), '-')), 'zeta of the integrator should be shown as a dash');
+tc.verifyTrue(any(strcmp(rows(:, 2), '0.000') & strcmp(rows(:, 3), '0.000')), 'integrator pole at 0 missing');
+tc.verifyTrue(any(strcmp(rows(:, 5), '-')), 'zeta of the integrator should be shown as a dash');
 hP = findobj(api.ax, 'Tag', 'poles');
 tc.verifyTrue(any(hP.XData == 0 & hP.YData == 0), 'integrator pole not plotted at the origin');
 end

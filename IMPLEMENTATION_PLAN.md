@@ -74,7 +74,7 @@ In MATLAB on the Mac (repo folder):
 git pull                % (in Terminal)  then in MATLAB:
 startup_oscar; verify_all
 ```
-`verify_all` runs every test (expect 274 tests in 32 files, incl. the 5 tab tests, `test_app_smoke`, `test_validation`), every demo script,
+`verify_all` runs every test (expect about 280 tests in 33 files, incl. the 5 tab tests, `test_app_smoke`, `test_validation`), every demo script,
 then saves `report/figures/app_1_digital_twin.png` … `app_6_experimental_data.png`. The tab tests and the validation code were
 written in a cloud session **without MATLAB**, so a few failures on the first run are likely (uicomponent property names,
 table formats). Paste the failure output to Claude; then open the app once: `app = OscarTwinApp;` and click through

@@ -12,25 +12,45 @@ startup_oscar                         % puts models/, analysis/, app/, tests/ on
 app = OscarTwinApp;                   % opens the GUI window
 ```
 
-First things to try:
+The window opens on the **Simulate** tab and immediately plays a first example: OSCAR 7 released from x₀ = 20 mm.
 
-1. **Damping demos:** click **Underdamped**, then **Critical**, then **Overdamped**. The cart animates, the digital readouts
-   update, and the trace on the right shows x(t).
+How the Simulate tab is laid out:
+
+- **Header:** ▶ Run, ■ Stop, ↺ Reset and ＋ Keep run.
+- **Left column:** collapsible cards (click ▾ / ▸ to open or close them):
+  - Examples
+  - System: model, cart setup, motor link
+  - Input
+  - Cart parameters
+  - Friction
+  - Accelerometer
+  - RC filter
+  - DC motor
+
+  Cards and fields that don't apply to the chosen model or input are hidden. Hover over any field to see what it does.
+- **Right side:**
+  - The cart drawing, with a video-style bar: ↻ Replay, a time scrubber you can drag, and 1× / ½× / ¼× speed. Playback is real time at 1×.
+  - Value cards in readable units (mm, mm/s, m/s², V, ...).
+  - The response plot.
+
+Things to try:
+
+1. **Examples:** click **Underdamped**, **Critical** and **Overdamped** in turn.
 2. **Engaged step:**
-   - Set Preset `ta_engaged_required` and switch Motor / cable to **Engaged**.
-   - Set Input to **Step ym**, Amplitude 10 mm, then click **Run (Integrate)**. The cart rings and settles at 5 mm.
-3. **Full twin:** pick Subsystem **Full twin (cart + accelerometer + RC)** and Run. The â and vf readouts fill in.
+   - Under System, set Cart setup to *TA cart · motor engaged* and turn the Motor link to **Engaged**.
+   - Under Input, choose *Step in motor position yₘ*, set the step size to 10 mm, then press **▶ Run**. The cart rings and settles at 5 mm.
+3. **Full twin:** set Model to **Cart + accelerometer + RC filter** and press Run. The â and v_f cards appear.
 4. **Other tabs:**
-   - Time Response overlays data and held runs.
-   - Frequency Response: click the curve to get the pointwise ωn and ζ readout.
+   - Time Response overlays lab data and kept runs.
+   - Frequency Response: click the curve to read ωₙ and ζ.
    - s-Plane shows poles and zeros.
-   - System Identification holds the Lab 1, Lab 2 and §9 tables.
-   - Experimental Data imports and exports files.
+   - Identification holds the Lab 1, Lab 2 and §9 tables.
+   - Lab Data imports and exports files.
 
 Look at the code itself:
 
 ```matlab
-edit app/OscarTwinApp.m        % the window and tab 1 (Digital Twin)
+edit app/OscarTwinApp.m        % the window and tab 1 (Simulate)
 edit app/tab_frf.m             % one file per other tab: tab_time, tab_frf, tab_splane, tab_ident, tab_data
 edit analysis/oscar_simulate.m % the one place ode45 is called
 edit models/cart_accel.m       % the one place the cart's force balance (m*xdd = ...) is written
@@ -52,12 +72,12 @@ Run each checkpoint on its own (each subsystem works without the GUI, as the han
 ```mermaid
 flowchart LR
     subgraph GUI["app/  (only CALLS functions: no equations)"]
-        T1["Tab 1 Digital Twin<br/>controls, Run, animation,<br/>digital readouts"]
+        T1["Tab 1 Simulate<br/>controls, Run, animation,<br/>value cards"]
         T2["Tab 2 Time Response"]
         T3["Tab 3 Frequency Response"]
         T4["Tab 4 s-Plane"]
-        T5["Tab 5 System Identification"]
-        T6["Tab 6 Experimental Data"]
+        T5["Tab 5 Identification"]
+        T6["Tab 6 Lab Data"]
     end
     subgraph MODELS["models/  (the physics)"]
         P["oscar_params<br/>presets + source of every value"]
@@ -119,7 +139,7 @@ The same chain in words, for the demo:
 
 | Folder | What is in it |
 |---|---|
-| `app/` | `OscarTwinApp.m` (window + Digital Twin tab), `draw_oscar.m` (2-D cart drawing), `tab_*.m` (tabs 2–6) |
+| `app/` | `OscarTwinApp.m` (window + Simulate tab), `draw_oscar.m` (2-D cart drawing), `tab_*.m` (tabs 2–6), `ui_style.m` / `ui_section.m` / `fmt_qty.m` (shared look, collapsible cards, readable units) |
 | `models/` | parameters and every ODE right-hand side, one subsystem per file |
 | `analysis/` | ode45 driver, inputs, FRF tools, identification, loaders, validation tables |
 | `tests/` | `test_*.m` (automatic checks, `run_all_tests`) and `demo_cp1..4.m`, `demo_validation.m` |

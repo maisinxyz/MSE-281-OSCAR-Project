@@ -14,6 +14,9 @@ function api = tab_data(app, parentTab)
 %     api.writeResultsCsv(f), api.writeParamsJson(f), api.writePng(f), api.writeTable9(f)
 %                                       the single-file exporters (same data/ guard)
 %     api.select(i)                     select table row i for the preview
+%   Layout: header; left = Import CSV (primary) + built-in loader, dataset list (name, source badge, input, kind),
+%   Export card; right = metadata card (source, input -> output, setup, size), input/output previews (the second
+%   plot is hidden when a dataset has none) and a collapsed Details section (notes, original units, file).
 %   Dialogs (uigetfile, uiputfile, uigetdir, the CSV mapping dialog) open only from the buttons and only when
 %   the app is visible; a hidden app (tests, matlab -batch) never opens one.
 %
@@ -43,44 +46,98 @@ function api = tab_data(app, parentTab)
 root = fileparts(fileparts(mfilename('fullpath')));
 names = builtinList(root);
 sel = 0;                                    % selected table row
+nShown = 0;                                 % number of datasets seen by the last update (a new one is auto-selected)
+ST = ui_style();                            % shared colours and font sizes (ui_style.m)
+try parentTab.BackgroundColor = ST.page; catch, end
 
 % ------------------------------------------------------------------ layout
-g = uigridlayout(parentTab, [1 2], 'ColumnWidth', {'1.25x', '1x'}, 'Padding', 8);
-left = uigridlayout(g, [3 1], 'RowHeight', {'1x', 124, 124}, 'Padding', 0);
-tbl = uitable(left, 'ColumnName', {'File', 'Source label', 'OSCAR ID / TA sim', 'Configuration', ...
-    'Units (original)', 'Input -> output', 'Rows', 'Notes'}, ...
-    'ColumnWidth', {150, 150, 90, 190, 150, 190, 50, 260}, 'RowName', {}, ...
+% header (title + one hint line) on top; below it: left = dataset browser, right = preview of the selection
+rootG = uigridlayout(parentTab, [2 1], 'RowHeight', {58, '1x'}, 'ColumnWidth', {'1x'}, 'Padding', 16, ...
+    'RowSpacing', 8, 'BackgroundColor', ST.page);
+hdrG = uigridlayout(rootG, [2 1], 'RowHeight', {32, 20}, 'Padding', 0, 'RowSpacing', 2, 'BackgroundColor', ST.page);
+hdrG.Layout.Row = 1;
+hdrTitle = uilabel(hdrG, 'Text', 'Experimental data', 'FontSize', ST.fontXL, 'FontWeight', 'bold', 'FontColor', ST.ink);
+hdrTitle.Layout.Row = 1;
+hdrHint = ui_style('hint', hdrG, 'Load lab data to overlay on the model or to drive it; export results with their source.');
+hdrHint.Layout.Row = 2;
+bodyG = uigridlayout(rootG, [1 2], 'ColumnWidth', {'0.9x', '1.2x'}, 'RowHeight', {'1x'}, 'Padding', 0, ...
+    'ColumnSpacing', 14, 'BackgroundColor', ST.page);
+bodyG.Layout.Row = 2;
+
+% ---- left column: add data, dataset list, export
+leftG = uigridlayout(bodyG, [3 1], 'RowHeight', {120, '1x', 196}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
+    'RowSpacing', 10, 'BackgroundColor', ST.page);
+leftG.Layout.Column = 1;
+
+addP = uipanel(leftG); ui_style('card', addP); addP.Layout.Row = 1;
+addG = uigridlayout(addP, [3 2], 'RowHeight', {34, 18, 28}, 'ColumnWidth', {'1x', 96}, 'Padding', 12, ...
+    'RowSpacing', 6, 'ColumnSpacing', 8, 'BackgroundColor', ST.card);
+btnCsv = uibutton(addG, 'Text', 'Import CSV...', 'ButtonPushedFcn', @(~, ~) onImportCsv(), ...
+    'Tooltip', 'Pick a CSV file, then choose its columns, units and source (converted to SI on import)');
+ui_style('primary', btnCsv); btnCsv.Layout.Row = 1; btnCsv.Layout.Column = [1 2];
+addHint = ui_style('hint', addG, 'Or load one of the built-in lab datasets:');
+addHint.Layout.Row = 2; addHint.Layout.Column = [1 2];
+items = matlab.lang.makeUniqueStrings(cellfun(@friendlyName, names, 'UniformOutput', false));
+ddBuiltin = uidropdown(addG, 'Items', items, 'ItemsData', names, 'Value', names{1});
+ddBuiltin.Layout.Row = 3; ddBuiltin.Layout.Column = 1;
+btnLoad = uibutton(addG, 'Text', 'Load', 'ButtonPushedFcn', @(~, ~) onLoadBuiltin(), ...
+    'Tooltip', 'Add the selected built-in dataset to the list');
+ui_style('secondary', btnLoad); btnLoad.Layout.Row = 3; btnLoad.Layout.Column = 2;
+
+tblP = uipanel(leftG); ui_style('card', tblP); tblP.Layout.Row = 2;
+tblG = uigridlayout(tblP, [2 1], 'RowHeight', {22, '1x'}, 'ColumnWidth', {'1x'}, 'Padding', [12 10 12 12], ...
+    'RowSpacing', 6, 'BackgroundColor', ST.card);
+capLbl = uilabel(tblG, 'Text', 'Loaded datasets', 'FontWeight', 'bold', 'FontSize', ST.fontM, 'FontColor', ST.ink);
+capLbl.Layout.Row = 1;
+tbl = uitable(tblG, 'ColumnName', {'Dataset', 'Source', 'Input', 'Kind'}, 'RowName', {}, ...
+    'ColumnWidth', {'auto', 'auto', 'auto', 'auto'}, 'FontSize', 12, 'Data', cell(0, 4), ...
     'CellSelectionCallback', @onSelect);
+tbl.Layout.Row = 2;
+try tbl.RowStriping = 'off'; catch, end
 
-impP = uipanel(left, 'Title', 'Import');
-ig = uigridlayout(impP, [3 3], 'RowHeight', {26, 26, '1x'}, 'ColumnWidth', {110, '1x', 120}, 'Padding', 6);
-uilabel(ig, 'Text', 'Built-in dataset');
-ddBuiltin = uidropdown(ig, 'Items', names, 'Value', names{1});
-btnBuiltin = uibutton(ig, 'Text', 'Load built-in', 'ButtonPushedFcn', @(~, ~) onLoadBuiltin());
-uilabel(ig, 'Text', 'Any CSV file');
-uilabel(ig, 'Text', 'Pick columns, units and the source in a dialog (units converted with unit_conv).', ...
-    'FontAngle', 'italic');
-btnCsv = uibutton(ig, 'Text', 'Import CSV...', 'ButtonPushedFcn', @(~, ~) onImportCsv());
-note = uilabel(ig, 'Text', ['Loaded datasets feed the Time Response overlay and the Digital Twin ' ...
-    '"Imported array" input (matching input only: F or ym).'], 'WordWrap', 'on', 'VerticalAlignment', 'top');
-note.Layout.Row = 3; note.Layout.Column = [1 3];
+expP = uipanel(leftG); ui_style('card', expP); expP.Layout.Row = 3;
+expG = uigridlayout(expP, [5 2], 'RowHeight', {22, 30, 30, 30, 30}, 'ColumnWidth', {'1x', '1x'}, 'Padding', 12, ...
+    'RowSpacing', 6, 'ColumnSpacing', 8, 'BackgroundColor', ST.card);
+expTitle = uilabel(expG, 'Text', 'Export', 'FontWeight', 'bold', 'FontSize', ST.fontM, 'FontColor', ST.ink);
+expTitle.Layout.Row = 1; expTitle.Layout.Column = [1 2];
+expHint = ui_style('hint', expG, ['SI units with a source header. Results and params describe the last run on the Simulate tab; ' ...
+    'the PNG is the app window as shown.']);
+expHint.Layout.Row = 2; expHint.Layout.Column = [1 2];
+btnAll = uibutton(expG, 'Text', 'Export all to folder...', 'ButtonPushedFcn', @(~, ~) onExportAll(), ...
+    'Tooltip', 'Results CSV (after a run), params JSON, figure PNG and the Section 9 table in one folder');
+ui_style('secondary', btnAll); btnAll.Layout.Row = 3; btnAll.Layout.Column = [1 2];
+btnRes = uibutton(expG, 'Text', 'Results CSV', 'ButtonPushedFcn', @(~, ~) onExportOne('csv'), ...
+    'Tooltip', 'Time histories of the last run on the Simulate tab (needs a run first)');
+ui_style('secondary', btnRes); btnRes.Layout.Row = 4; btnRes.Layout.Column = 1;
+btnJson = uibutton(expG, 'Text', 'Params JSON', 'ButtonPushedFcn', @(~, ~) onExportOne('json'), ...
+    'Tooltip', 'Model parameters with the source of each value');
+ui_style('secondary', btnJson); btnJson.Layout.Row = 4; btnJson.Layout.Column = 2;
+btnPng = uibutton(expG, 'Text', 'Figure PNG', 'ButtonPushedFcn', @(~, ~) onExportOne('png'), ...
+    'Tooltip', 'Picture of the whole app window as currently shown');
+ui_style('secondary', btnPng); btnPng.Layout.Row = 5; btnPng.Layout.Column = 1;
+btnT9 = uibutton(expG, 'Text', [char(167) '9 table CSV'], 'ButtonPushedFcn', @(~, ~) onExportOne('t9'), ...
+    'Tooltip', 'Section 9 validation table (needs analysis/validation_table.m)');
+ui_style('secondary', btnT9); btnT9.Layout.Row = 5; btnT9.Layout.Column = 2;
 
-expP = uipanel(left, 'Title', 'Export (SI units, provenance header)');
-eg = uigridlayout(expP, [3 3], 'RowHeight', {26, 26, '1x'}, 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', 6);
-uibutton(eg, 'Text', 'Results CSV (last run)', 'ButtonPushedFcn', @(~, ~) onExportOne('csv'));
-uibutton(eg, 'Text', 'Params JSON', 'ButtonPushedFcn', @(~, ~) onExportOne('json'));
-uibutton(eg, 'Text', 'Figure PNG', 'ButtonPushedFcn', @(~, ~) onExportOne('png'));
-uibutton(eg, 'Text', 'Section 9 table CSV', 'ButtonPushedFcn', @(~, ~) onExportOne('t9'), ...
-    'Tooltip', 'Needs analysis/validation_table.m (plan S7.1)');
-uibutton(eg, 'Text', 'Export all to folder...', 'ButtonPushedFcn', @(~, ~) onExportAll());
-note2 = uilabel(eg, 'Text', ['Results/params describe the last Run of the Digital Twin tab; the PNG is ' ...
-    'the whole app window as currently shown.'], 'WordWrap', 'on', 'VerticalAlignment', 'top');
-note2.Layout.Row = 3; note2.Layout.Column = [1 3];
-
-rg = uigridlayout(g, [3 1], 'RowHeight', {34, '1x', '1x'}, 'Padding', 0);
-info = uilabel(rg, 'Text', 'Select a dataset in the table to preview it.', 'WordWrap', 'on', ...
-    'FontAngle', 'italic', 'VerticalAlignment', 'top');
-ax1 = uiaxes(rg); ax2 = uiaxes(rg);
+% ---- right column: compact metadata card, input / output previews, collapsed details
+rightG = uigridlayout(bodyG, [4 1], 'RowHeight', {168, '1x', '1x', 40}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
+    'RowSpacing', 10, 'BackgroundColor', ST.page);
+rightG.Layout.Column = 2;
+metaP = uipanel(rightG); ui_style('card', metaP); metaP.Layout.Row = 1;
+metaG = uigridlayout(metaP, [5 2], 'RowHeight', {28, 20, 20, 40, 20}, 'ColumnWidth', {110, '1x'}, ...
+    'Padding', [14 10 14 10], 'RowSpacing', 4, 'ColumnSpacing', 8, 'BackgroundColor', ST.card);
+mh.title = uilabel(metaG, 'Text', '', 'FontWeight', 'bold', 'FontSize', ST.fontL, 'FontColor', ST.ink);
+mh.title.Layout.Row = 1; mh.title.Layout.Column = [1 2];
+mh.src = kvRow(metaG, 2, 'Source', false);
+mh.io = kvRow(metaG, 3, ['Input ' char(8594) ' output'], true);
+mh.cfg = kvRow(metaG, 4, 'Setup', false);
+mh.size = kvRow(metaG, 5, 'Size', false);
+ax1 = uiaxes(rightG); ui_style('axes', ax1); ax1.Layout.Row = 2;
+ax2 = uiaxes(rightG); ui_style('axes', ax2); ax2.Layout.Row = 3;
+detSec = ui_section(rightG, 4, 'Details', false);
+detRow = detSec.addRow(150, {'1x'});
+detLbl = uilabel(detRow, 'Text', '', 'WordWrap', 'on', 'VerticalAlignment', 'top', 'FontSize', ST.fontS, ...
+    'FontColor', ST.muted);
 
 api = struct('update', @update, 'builtinNames', @() names, 'loadBuiltin', @loadBuiltin, ...
     'importCsv', @importCsv, 'exportTo', @exportTo, 'select', @selectRow, ...
@@ -91,16 +148,24 @@ update();
 % ================================================================== callbacks
     function update()
         n = numel(app.data);
-        D = cell(n, 8);
-        for i = 1:n
-            ds = app.data{i};
-            cfg = getf(ds, 'config', '');
-            k = find(cfg == ';', 1);
-            if isempty(k), idTxt = cfg; cfgTxt = ''; else, idTxt = strtrim(cfg(1:k-1)); cfgTxt = strtrim(cfg(k+1:end)); end
-            D(i, :) = {baseName(getf(ds, 'file', getf(ds, 'name', '?'))), getf(ds, 'label', ''), idTxt, cfgTxt, ...
-                getf(ds, 'units', ''), getf(ds, 'io', ''), num2str(getf(ds, 'rows', 0)), getf(ds, 'notes', '')};
+        try
+            D = cell(n, 4);
+            for i = 1:n
+                ds = app.data{i};
+                D(i, :) = {displayName(getf(ds, 'name', '?')), srcBadge(getf(ds, 'label', '')), inputGlyph(ds), ...
+                    kindText(getf(ds, 'kind', 'timeseries'))};
+            end
+            tbl.Data = D;
+            if n == 0
+                capLbl.Text = 'No datasets loaded yet';
+            else
+                capLbl.Text = sprintf('Loaded datasets (%d)', n);
+            end
+        catch ME
+            capLbl.Text = ['Dataset list failed: ' ME.message];
         end
-        tbl.Data = D;
+        if n > nShown, sel = n; end             % a newly loaded dataset is shown right away
+        nShown = n;
         if sel > n, sel = n; end
         if n == 0, sel = 0; end
         if sel == 0 && n > 0, sel = n; end
@@ -230,84 +295,145 @@ update();
 
 % ================================================================== preview
     function preview()
-        cla(ax1); cla(ax2);
-        legend(ax1, 'off'); legend(ax2, 'off');
-        ax2.XScale = 'linear'; ax2.YScale = 'linear'; ax1.XScale = 'linear'; ax1.YScale = 'linear';
-        if sel < 1 || sel > numel(app.data)
-            info.Text = 'No dataset loaded yet. Load a built-in dataset or import a CSV.';
-            title(ax1, ''); title(ax2, ''); return
-        end
-        ds = app.data{sel};
-        info.Text = sprintf('%s | %s | %s | %s', getf(ds, 'name', ''), getf(ds, 'label', ''), ...
-            getf(ds, 'io', ''), getf(ds, 'units', ''));
         try
-            switch getf(ds, 'kind', 'timeseries')
-                case 'peaks',       previewPeaks(ds);
-                case 'frf_summary', previewFrf(ds);
-                otherwise,          previewTime(ds);
+            cla(ax1); cla(ax2);
+            legend(ax1, 'off'); legend(ax2, 'off');
+            ax1.XScale = 'linear'; ax1.YScale = 'linear'; ax2.XScale = 'linear'; ax2.YScale = 'linear';
+            ui_style('axes', ax1); ui_style('axes', ax2);
+            title(ax1, ''); title(ax2, ''); xlabel(ax1, ''); ylabel(ax1, ''); xlabel(ax2, ''); ylabel(ax2, '');
+            second = false;
+            if sel < 1 || sel > numel(app.data)
+                fillMeta([]);
+                title(ax1, 'Load a built-in dataset or import a CSV to preview it', 'Interpreter', 'none');
+            else
+                ds = app.data{sel};
+                fillMeta(ds);
+                try
+                    switch getf(ds, 'kind', 'timeseries')
+                        case 'peaks',       second = previewPeaks(ds);
+                        case 'frf_summary', second = previewFrf(ds);
+                        otherwise,          second = previewTime(ds);
+                    end
+                catch ME
+                    title(ax1, ['Preview failed: ' ME.message], 'Interpreter', 'none');
+                end
             end
-        catch ME
-            title(ax1, ['Preview failed: ' ME.message], 'Interpreter', 'none');
+            showSecond(second);
+        catch
+            % the preview is display only: never let it break update()
         end
     end
 
-    function previewTime(ds)
-        t = ds.t_s;
-        plot(ax1, t, unit_conv(ds.x_m, 'm', 'mm'), 'LineWidth', 1.2);
-        grid(ax1, 'on'); xlabel(ax1, 't (s)'); ylabel(ax1, 'x (mm)  [cart displacement]');
-        title(ax1, [ds.label '  -  output x'], 'Interpreter', 'none');
-        if ~isempty(ds.input)
-            switch ds.input_signal
-                case 'ym', y = unit_conv(ds.input, 'm', 'mm'); yl = 'y_m (mm)  [motor-side input]';
-                case 'F',  y = ds.input; yl = 'F (N)  [force input]';
-                otherwise, y = ds.input; yl = [ds.input_signal ' (SI)  [input]'];
-            end
-            plot(ax2, t, y, 'Color', [0.85 0.33 0.1], 'LineWidth', 1.2);
-            ylabel(ax2, yl);
-            title(ax2, ['input: ' ds.input_signal], 'Interpreter', 'none');
+    function showSecond(tf)
+        % Hide the second plot (and its row) when the dataset has no second series, instead of disabling it.
+        if tf
+            rightG.RowHeight{3} = '1x'; ax2.Visible = 'on';
         else
-            text(ax2, 0.5, 0.5, 'This dataset has no input column.', 'Units', 'normalized', ...
-                'HorizontalAlignment', 'center');
-            title(ax2, 'input: none', 'Interpreter', 'none');
+            rightG.RowHeight{3} = 0; ax2.Visible = 'off';
         end
-        grid(ax2, 'on'); xlabel(ax2, 't (s)');
     end
 
-    function previewPeaks(ds)
+    function fillMeta(ds)
+        % Metadata card and Details text for one dataset ([] = nothing selected).
+        if isempty(ds)
+            mh.title.Text = 'No dataset selected';
+            mh.src.Text = char(8212); mh.src.FontColor = ST.muted;
+            mh.io.Text = char(8212); mh.cfg.Text = char(8212); mh.cfg.Tooltip = '';
+            mh.size.Text = char(8212);
+            detLbl.Text = 'Select a dataset in the list to see its notes, original units and file.';
+            return
+        end
+        lbl = getf(ds, 'label', '');
+        mh.title.Text = displayName(getf(ds, 'name', '?'));
+        mh.src.Text = lbl; mh.src.FontColor = srcColor(lbl);
+        mh.io.Text = ioHtml(ds);
+        cfg = getf(ds, 'config', '');
+        mh.cfg.Text = cfg; mh.cfg.Tooltip = cfg;
+        mh.size.Text = sizeText(ds);
+        detLbl.Text = {['Notes: ' getf(ds, 'notes', '-')], ['Original units: ' getf(ds, 'units', '-')], ...
+            ['Description: ' getf(ds, 'io', '-')], ['File: ' getf(ds, 'file', '-')]};
+    end
+
+    function col = srcColor(lbl)
+        % Source text colour: hardware green, TA simulation / illustrative amber, model blue.
+        L = upper(lbl);
+        if contains(L, 'TA SIM') || contains(L, 'ILLUSTRATIVE'), col = ST.warn;
+        elseif contains(L, 'REAL'), col = ST.good;
+        elseif startsWith(L, 'MODEL') || contains(L, 'CROSS'), col = ST.accent;
+        else, col = ST.muted;
+        end
+    end
+
+    function tf = previewTime(ds)
+        t = ds.t_s;
+        plot(ax1, t, unit_conv(ds.x_m, 'm', 'mm'), 'Color', ST.data, 'LineWidth', 1.4);
+        xlabel(ax1, 't (s)'); ylabel(ax1, 'x (mm)');
+        title(ax1, ds.label, 'Interpreter', 'none');
+        tf = ~isempty(ds.input);
+        if tf
+            sig = getf(ds, 'input_signal', '');
+            switch sig
+                case 'ym', y = unit_conv(ds.input, 'm', 'mm'); yl = 'y_m (mm)';
+                case 'F',  y = ds.input; yl = 'F (N)';
+                otherwise
+                    y = ds.input;
+                    if isempty(sig), yl = 'input (SI)'; else, yl = [sig ' (SI)']; end
+            end
+            plot(ax2, t, y, 'Color', ST.steel, 'LineWidth', 1.4);
+            xlabel(ax2, 't (s)'); ylabel(ax2, yl);
+            title(ax2, 'Input signal', 'Interpreter', 'none');
+        end
+    end
+
+    function tf = previewPeaks(ds)
+        tf = true;
         L1 = getf(ds, 'payload', []);
         if isempty(L1) || ~isfield(L1, 'trials')
-            title(ax1, 'No peak payload to preview.'); return
+            title(ax1, 'No peak payload to preview.', 'Interpreter', 'none'); tf = false; return
         end
+        pal = [ST.data; ST.accent; ST.steel; ST.good; ST.warn; ST.ground];
         hold(ax1, 'on'); hold(ax2, 'on');
         for i = 1:numel(L1.trials)
             tr = L1.trials(i);
-            plot(ax1, 1:numel(tr.peaks_raw_mm), tr.peaks_raw_mm, '-o', 'DisplayName', [tr.label ' raw']);
-            plot(ax2, tr.t_s, tr.peaks_corr_mm, '-s', 'DisplayName', [tr.label ' corrected']);
+            col = pal(mod(i - 1, size(pal, 1)) + 1, :);
+            plot(ax1, 1:numel(tr.peaks_raw_mm), tr.peaks_raw_mm, '-o', 'Color', col, 'LineWidth', 1.2, ...
+                'MarkerSize', 5, 'DisplayName', [tr.label ' raw']);
+            plot(ax2, tr.t_s, tr.peaks_corr_mm, '-s', 'Color', col, 'LineWidth', 1.2, ...
+                'MarkerSize', 5, 'DisplayName', [tr.label ' corrected']);
         end
-        yline(ax1, L1.clip_level_mm, '--', 'clip 41.08 mm', 'HandleVisibility', 'off');
+        yline(ax1, L1.clip_level_mm, '--', sprintf('clip %.2f mm', L1.clip_level_mm), 'Color', ST.warn, ...
+            'HandleVisibility', 'off');
         hold(ax1, 'off'); hold(ax2, 'off');
-        grid(ax1, 'on'); grid(ax2, 'on');
-        xlabel(ax1, 'peak number'); ylabel(ax1, 'raw peak (mm, from sensor zero)');
-        xlabel(ax2, 't (s)'); ylabel(ax2, 'offset-corrected peak (mm, raw - rest)');
-        title(ax1, [ds.label ' - raw peaks (no input: free release)'], 'Interpreter', 'none');
-        title(ax2, 'offset-corrected peaks vs time', 'Interpreter', 'none');
-        legend(ax1, 'Location', 'northeast', 'FontSize', 8); legend(ax2, 'Location', 'northeast', 'FontSize', 8);
+        xlabel(ax1, 'peak number'); ylabel(ax1, 'raw peak (mm)');
+        xlabel(ax2, 't (s)'); ylabel(ax2, 'corrected peak (mm)');
+        title(ax1, [ds.label ' - raw peaks'], 'Interpreter', 'none');
+        title(ax2, 'Offset-corrected peaks (raw - rest)', 'Interpreter', 'none');
+        styleLegend(legend(ax1, 'Location', 'northeast'));
+        styleLegend(legend(ax2, 'Location', 'northeast'));
     end
 
-    function previewFrf(ds)
+    function tf = previewFrf(ds)
+        tf = true;
         S = getf(ds, 'payload', []);
-        if isempty(S), title(ax1, 'No FRF payload to preview.'); return, end
-        if strcmp(S.io, 'X/Ym')
-            gn = S.gain_mm_per_mm; gl = '|X/Y_m| (mm/mm)'; pair = 'input y_m -> output x';
-        else
-            gn = S.gain_mm_per_N; gl = '|X/F| (mm/N)'; pair = 'input F -> output x';
+        if isempty(S)
+            title(ax1, 'No FRF payload to preview.', 'Interpreter', 'none'); tf = false; return
         end
-        loglog(ax1, S.f_Hz, gn, '-o', 'LineWidth', 1.2); grid(ax1, 'on');
+        if strcmp(S.io, 'X/Ym')
+            gn = S.gain_mm_per_mm; gl = '|X/y_m| (mm/mm)';
+        else
+            gn = S.gain_mm_per_N; gl = '|X/F| (mm/N)';
+        end
+        loglog(ax1, S.f_Hz, gn, '-o', 'Color', ST.data, 'LineWidth', 1.4, 'MarkerSize', 5);
         xlabel(ax1, 'f (Hz)'); ylabel(ax1, gl);
-        title(ax1, [S.label ' - ' S.io ' gain (' pair ')'], 'Interpreter', 'none');
-        semilogx(ax2, S.f_Hz, S.phase_deg, '-o', 'LineWidth', 1.2); grid(ax2, 'on');
-        xlabel(ax2, 'f (Hz)'); ylabel(ax2, 'phase (deg, negative = lag)');
-        title(ax2, [S.io ' phase'], 'Interpreter', 'none');
+        title(ax1, [S.label ' - gain'], 'Interpreter', 'none');
+        semilogx(ax2, S.f_Hz, S.phase_deg, '-o', 'Color', ST.data, 'LineWidth', 1.4, 'MarkerSize', 5);
+        xlabel(ax2, 'f (Hz)'); ylabel(ax2, 'phase (deg)');
+        title(ax2, 'Phase (negative = lag)', 'Interpreter', 'none');
+        grid(ax1, 'on'); grid(ax2, 'on');
+    end
+
+    function styleLegend(lg)
+        try lg.Interpreter = 'none'; lg.FontSize = ST.fontS; lg.Box = 'off'; catch, end
     end
 
 % ================================================================== export
@@ -335,7 +461,7 @@ update();
     function writeResultsCsv(path)
         guardPath(root, fileparts(char(path)));
         r = app.res;
-        if isempty(r), error('tab_data:noRun', 'No run yet: press Run in the Digital Twin tab first.'); end
+        if isempty(r), error('tab_data:noRun', 'No run yet: press Run on the Simulate tab first.'); end
         cols = {'t_s', r.t(:)};
         units = struct('x', 'x_m', 'xd', 'xd_m_s', 'xdd', 'xdd_m_s2', 'ahat', 'ahat_m_s2', 'va', 'va_V', 'vf', 'vf_V', ...
             'w', 'w_rad_s', 'theta', 'theta_rad', 'z', 'z_m', 'zd', 'zd_m_s', 'ym', 'ym_m');
@@ -651,4 +777,130 @@ dlg.CloseRequestFcn = @(~, ~) delete(dlg);
         delete(dlg);
     end
 if nargin > 0 && ~isempty(parentFig), uiwait(dlg); end
+end
+
+% ====================================================================== display helpers (list, metadata card)
+function v = kvRow(g, row, key, isHtml)
+% One "key  value" line of the metadata card; returns the value label. Display only.
+ST = ui_style();
+k = uilabel(g, 'Text', key, 'FontColor', ST.muted, 'FontSize', ST.fontS, 'VerticalAlignment', 'top');
+k.Layout.Row = row; k.Layout.Column = 1;
+if isHtml, interp = 'html'; else, interp = 'none'; end
+v = uilabel(g, 'Text', '', 'Interpreter', interp, 'FontColor', ST.ink, 'FontSize', ST.fontM, 'WordWrap', 'on', ...
+    'VerticalAlignment', 'top');
+v.Layout.Row = row; v.Layout.Column = 2;
+end
+
+function s = friendlyName(stem)
+% Readable name for a built-in dataset (file stem); any other name is returned unchanged.
+s = stem;
+switch stem
+    case 'lab1_peaks_transcribed',        s = 'Lab 1 peaks (real OSCAR)';
+    case 'partB_caseC_sweep_summary',     s = ['Part B sweep summary, X/y' char(8344) ' (TA)'];
+    case 'xf_sweep_summary_transcribed',  s = 'Part C sweep summary, X/F (TA)';
+    otherwise
+        tok = regexp(stem, '^partA_step_trial(\d+)_(\w+)$', 'tokens', 'once');
+        if ~isempty(tok), s = sprintf('Part A force step, trial %s (%s)', tok{1}, tok{2}); return, end
+        tok = regexp(stem, '^partB_caseC_([\dp\.]+)Hz_raw$', 'tokens', 'once');
+        if ~isempty(tok), s = sprintf('Part B sine %s Hz, X/y%s (TA)', strrep(tok{1}, 'p', '.'), char(8344)); return, end
+end
+end
+
+function s = displayName(name)
+% Name shown in the list and the card title (no raw file stems, Unicode subscript m).
+s = strrep(friendlyName(char(name)), 'X/Ym', ['X/y' char(8344)]);
+end
+
+function b = srcBadge(label)
+% Short source badge for the list; the full source_label stays in the card, titles and exports.
+L = upper(char(label));
+if contains(L, 'TA SIM'), b = 'TA SIM';
+elseif contains(L, 'REAL'), b = 'REAL';
+elseif startsWith(L, 'MODEL'), b = 'MODEL';
+elseif contains(L, 'ILLUSTRATIVE'), b = 'ILLUSTRATIVE';
+elseif contains(L, 'CROSS'), b = 'CROSS-CHECK';
+else, b = char(label);
+end
+end
+
+function g = inputGlyph(ds)
+% Input signal as short Unicode text for the list table.
+sig = getf(ds, 'input_signal', '');
+if isempty(sig) && strcmp(getf(ds, 'kind', ''), 'frf_summary')
+    P = getf(ds, 'payload', []);
+    if isstruct(P) && isfield(P, 'io')
+        if strcmp(P.io, 'X/Ym'), sig = 'ym'; elseif strcmp(P.io, 'X/F'), sig = 'F'; end
+    end
+end
+switch sig
+    case 'ym',  g = ['y' char(8344)];
+    case 'F',   g = 'F';
+    case 'u',   g = 'u (PWM)';
+    case 'xdd', g = ['x' char(8243)];
+    case 'va',  g = ['v' char(8336)];
+    otherwise
+        if isempty(sig), g = char(8212); else, g = sig; end
+end
+end
+
+function k = kindText(kind)
+switch kind
+    case 'peaks',       k = 'Peaks';
+    case 'frf_summary', k = 'FRF summary';
+    otherwise,          k = 'Time series';
+end
+end
+
+function inp = inputHtml(sig)
+% Input signal as HTML (subscripts) for the metadata card.
+switch sig
+    case 'ym',  inp = 'y<sub>m</sub>';
+    case 'F',   inp = 'F';
+    case 'u',   inp = 'u (PWM)';
+    case 'xdd', inp = ['x' char(8243)];
+    case 'va',  inp = 'v<sub>a</sub>';
+    otherwise
+        if isempty(sig), inp = 'input'; else, inp = sig; end
+end
+end
+
+function s = ioHtml(ds)
+% "input -> output" line of the metadata card (HTML). Names the input every time (CLAUDE.md rule 8).
+arrow = char(8594);
+switch getf(ds, 'kind', 'timeseries')
+    case 'peaks'
+        s = ['none (free release) ' arrow ' peak positions of x'];
+    case 'frf_summary'
+        P = getf(ds, 'payload', []);
+        inp = '?';
+        if isstruct(P) && isfield(P, 'io')
+            if strcmp(P.io, 'X/Ym'), inp = 'y<sub>m</sub>'; elseif strcmp(P.io, 'X/F'), inp = 'F'; end
+        end
+        s = [inp ' ' arrow ' x  (FRF gain and phase)'];
+    otherwise
+        if isempty(getf(ds, 'input', []))
+            inp = 'none';
+        else
+            inp = inputHtml(getf(ds, 'input_signal', ''));
+        end
+        s = [inp ' ' arrow ' x  (cart displacement)'];
+end
+end
+
+function s = sizeText(ds)
+% Row count (and time span for a time series) in readable form.
+n = round(double(getf(ds, 'rows', 0)));
+switch getf(ds, 'kind', 'timeseries')
+    case 'peaks',       s = sprintf('%d trials (peak readings, no time series)', n);
+    case 'frf_summary', s = sprintf('%d frequencies', n);
+    otherwise
+        s = sprintf('%d samples', n);
+        t = getf(ds, 't_s', []);
+        if numel(t) > 1
+            try
+                s = sprintf('%s, span %s', s, fmt_qty(t(end) - t(1), 's'));
+            catch
+            end
+        end
+end
 end

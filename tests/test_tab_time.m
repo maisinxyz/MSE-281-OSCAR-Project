@@ -66,7 +66,7 @@ L = lines_(api.h.ax1, 'model_x');
 tc.verifyNumElements(L, 1);
 tc.verifyEqual(L.YData(:), 1000*app.res.x(:), 'AbsTol', 1e-12);
 tc.verifyEqual(L.XData(:), app.res.t(:), 'AbsTol', 1e-12);
-tc.verifyEqual(api.h.ax1.YLabel.String, 'x [mm]');
+tc.verifyEqual(api.h.ax1.YLabel.String, 'x (mm)');
 tc.verifyNumElements(lines_(api.h.ax2, 'model_input'), 1);
 tc.verifyTrue(contains(api.h.ax2.YLabel.String, 'mm'));
 tc.verifyNumElements(lines_(api.h.ax3, 'model_xdd'), 1);
@@ -85,8 +85,10 @@ tc.verifyNumElements(H, 1);
 tc.verifyEqual(H.LineStyle, '--');
 tc.verifyEqual(H.YData(:), 1000*app.held(1).res.x(:), 'AbsTol', 1e-12);
 tc.verifyTrue(contains(api.h.heldCount.Text, '1 held'));
+tc.verifyEqual(char(api.h.clear.Visible), 'on');
 api.h.clear.ButtonPushedFcn(api.h.clear, []);
 tc.verifyEmpty(lines_(api.h.ax1, 'held_x'));
+tc.verifyEqual(char(api.h.clear.Visible), 'off');     % nothing held: the Clear button is hidden
 end
 
 function testMatchingDatasetGivesRMSE(tc)
@@ -99,7 +101,8 @@ api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
 st = api.state();
 cmp = compare_model_data(app.res, ds, struct('window', [0 app.res.t(end)]));
 tc.verifyEqual(st.rmse_mm, cmp.rmse_mm, 'AbsTol', 1e-12);
-tc.verifyTrue(contains(api.h.readout.Text, sprintf('%.4g', cmp.rmse_mm)));
+tc.verifyTrue(contains(api.h.readout.Text, 'RMSE'));
+tc.verifyTrue(contains(api.h.readout.Text, fmt_qty(cmp.rmse_mm * 1e-3, 'm')));   % readable value with unit, no e-notation
 tc.verifyNumElements(lines_(api.h.ax1, 'data_x'), 1);
 tc.verifyTrue(any(contains(api.h.ax1.Legend.String, ds.label)));
 end
@@ -113,7 +116,7 @@ api = app.TabApi.time;
 api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
 tc.verifyEmpty(lines_(api.h.ax1, 'data_x'));
 tc.verifyEmpty(api.state().rmse_mm);
-tc.verifyTrue(contains(api.h.note.Text, 'Dataset input F does not match run input ym'));
+tc.verifyTrue(contains(api.h.note.Text, 'Dataset input F does not match run input'));
 end
 
 function testFreeRunOverlaysOnlyInputFreeDataset(tc)
@@ -137,7 +140,7 @@ tc.verifyNumElements(lines_(api.h.ax1, 'data_x'), 1);
 runEngagedStep(app, 2);                       % input ym: the no-input dataset must now be refused
 api.h.dd.Value = 1; api.h.dd.ValueChangedFcn(api.h.dd, []);
 tc.verifyEmpty(lines_(api.h.ax1, 'data_x'));
-tc.verifyTrue(contains(api.h.note.Text, 'does not match run input ym'));
+tc.verifyTrue(contains(api.h.note.Text, 'does not match run input'));
 end
 
 function testPeaksDatasetNeverOverlaid(tc)

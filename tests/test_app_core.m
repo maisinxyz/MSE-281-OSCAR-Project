@@ -25,8 +25,8 @@ end
 function testTabsAndResize(tc)
 app = tc.TestData.app;
 titles = arrayfun(@(t) t.Title, app.TabGroup.Children, 'UniformOutput', false);
-tc.verifyEqual(titles(:)', {'Digital Twin', 'Time Response', 'Frequency Response', 's-Plane', ...
-    'System Identification', 'Experimental Data'});
+tc.verifyEqual(titles(:)', {'Simulate', 'Time Response', 'Frequency Response', 's-Plane', ...
+    'Identification', 'Lab Data'});
 app.UIFigure.Position(3:4) = [900 600]; drawnow;
 app.UIFigure.Position(3:4) = [1360 820]; drawnow;
 tc.verifyTrue(isvalid(app.UIFigure));
@@ -44,7 +44,7 @@ tc.verifyTrue(app.run(), 'run failed');
 ref = oscar_simulate(oscar_params('demo_underdamped'), make_input('free', 'x0', 0.030), [0 1]);
 tc.verifyEqual(app.res.t, ref.t, 'AbsTol', 1e-12);
 tc.verifyEqual(app.res.x, ref.x, 'AbsTol', 1e-12, 'GUI run differs from demo_cp1''s call');
-tc.verifyEqual(app.UI.ro_x.Text, sprintf('%.4g', 1000*ref.x(end)));
+tc.verifyEqual(app.UI.ro_x.Text, fmt_qty(ref.x(end), 'm', max(abs(ref.x))));   % readable units, e.g. '-1.234 mm'
 tc.verifyEqual(app.p.src.c0, oscar_params('demo_underdamped').src.c0);   % untouched -> source kept
 end
 

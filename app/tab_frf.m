@@ -11,7 +11,7 @@ function api = tab_frf(app, parentTab)
 %                           'Theta/U', 'Ahat/Xdd', 'Vf/Va', 'Vf/Xdd', 'X/U'), redraw, return the readout struct
 %     api.selectFrequency(w) select angular frequency w [rad/s] ('normalized': the ratio r = w/wn), return the
 %                           readout struct. Same path as the spinner; snaps to a data point within 5 % when
-%                           "Use data point" and "Data points" are ticked.
+%                           "Snap to data point" and "Data points" are ticked.
 %     api.select(f)         same as selectFrequency but the number is in Hz ('normalized': r)
 %     api.click(x)          what a click on either curve calls (x = x-coordinate [Hz or r]; nearest curve point)
 %     api.setSimFactors(v)  frequencies of the optional simulation points as multiples of the characteristic
@@ -19,26 +19,32 @@ function api = tab_frf(app, parentTab)
 %     api.state()           struct of the current readout (numbers and text) for tests and export
 %     api.handles()         struct of handles: ax_mag, ax_phase, line_mag, line_phase, mark_mag, mark_phase, ui
 %
+%   Layout (display only): left column = three small cards (input/output pair, selected frequency, what to show
+%   on the plots); right = title and one hint line, magnitude and phase plots, a card of value tiles for the
+%   selected point (f, w, |H|, M, phi, a, 1-a, wn, zeta, source) and a collapsed "Details" card (validity note
+%   and likely-order hypothesis). Controls that do not apply to the current pair are hidden, not disabled.
+%
 %   What the tab shows
 %     - I/O pair dropdown. The INPUT is named in every item (rule 8): X/F (mm/N), X/Ym (mm/mm),
-%       X/Ym Case C [EXT], normalized prototype, Omega/U and Theta/U (motor), Ahat/Xdd, Vf/Va,
-%       Vf/Xdd and X/U (no PWM data: shows "not available" and plots nothing).
+%       X/Ym Case C [EXT], normalized prototype, Omega/U and Theta/U (motor), accelerometer, RC filter,
+%       sensor chain and X/U (no PWM data: shows "not available" and plots nothing).
 %     - Magnitude (log-log, units in the label) and phase (deg) of the THEORY curve from frf_theory
 %       with the parameters of the current controls (app.buildParams; app.p if that fails).
 %     - Optional simulation points (frf_by_simulation; only for the ioTypes it supports).
 %     - Data points ONLY for the matching I/O: TA X/Ym (lab2_xym_points) for X/Ym and X/Ym Case C,
 %       TA X/F summary (load_lab2_summary('XF')) for X/F, labelled source_label('TA_SIM'). The X/F data
-%       were produced with the TA's own cart (m 1, k 80, c 4), which is named in the legend.
+%       were produced with the TA's own cart (m 1, k 80, c 4), which is named in the source line.
 %     - Select a point by clicking the theory curve (ButtonDownFcn, nearest frequency) or with the frequency spinner.
-%       Markers on both axes show the selection. With "use data point" ticked and the selection within
-%       5 % of a data frequency, the selection snaps to it and the readout comes from the DATA.
-%     - Readout: f, w, |H|, normalized M, phi, a, 1-a, wn_est, zeta_est, validity note and the
+%       A marker and a crosshair on both axes show the selection. With "Snap to data point" ticked and the
+%       selection within 5 % of a data frequency, the selection snaps to it and the readout comes from the DATA.
+%     - Readout: f, w, |H|, normalized M, phi, a, 1-a, wn_est, zeta_est, source, validity note and the
 %       likely-order hypothesis with evidence. All identification numbers come from pointwise_id and
 %       order_hypothesis; this file holds no equations (CLAUDE.md rule 5).
 %
 %   Functions called (all in analysis/): frf_theory, frf_by_simulation, pointwise_id, order_hypothesis,
 %   poles_zeros (only to size the frequency grid and seed the prototype zeta), lab2_xym_points,
 %   load_lab2_summary, source_label, unit_conv; oscar_params for the TA data's reference DC gain.
+%   app/: ui_style, ui_section, fmt_qty (display helpers).
 %   Failures of any loader or function are shown as "not available: <reason>", never as an error.
 %
 %   States / ODEs: none here. Units: frequencies in Hz in the controls (rad/s in the readout);
@@ -46,95 +52,157 @@ function api = tab_frf(app, parentTab)
 %   Source: IMPLEMENTATION_PLAN.md §11.1-11.3 (S6.5, verify: select w = wn on the prototype gives
 %   phi = -90 deg and zeta_est = 1/(2M)); handout §7; CLAUDE.md rules 5-8.
 
-C = struct('model', [0 0.45 0.74], 'sim', [0.47 0.67 0.19], 'data', [0.85 0.33 0.10], 'sel', [0.49 0.18 0.56]);
+sty = ui_style();
 
 items = { ...
-    'X/F: force F → cart x (mm/N)', 'X/F'; ...
-    'X/Ym: motor-side ym → cart x (mm/mm)', 'X/Ym'; ...
-    'X/Ym Case C [EXT]: ym → cart x (mm/mm)', 'X/Ym_caseC'; ...
-    'Normalized prototype 1/(1 - r^2 + j2ζr)', 'normalized'; ...
-    'Omega/U: motor command u → shaft speed', 'Omega/U'; ...
-    'Theta/U: motor command u → shaft angle', 'Theta/U'; ...
-    'Ahat/Xdd: true accel → accelerometer reading', 'Ahat/Xdd'; ...
-    'Vf/Va: RC filter input → output', 'Vf/Va'; ...
-    'Vf/Xdd: true accel → filtered voltage (sensor chain)', 'Vf/Xdd'; ...
-    'X/U (PWM → x): not available, no PWM data', 'X/U'};
+    'X/F: force → cart x (mm/N)', 'X/F'; ...
+    'X/Yₘ: motor yₘ → cart x (mm/mm)', 'X/Ym'; ...
+    'X/Yₘ Case C [EXT]: yₘ → x (mm/mm)', 'X/Ym_caseC'; ...
+    'Normalized: 1/(1 − r² + j2ζr)', 'normalized'; ...
+    'Ω/U: motor command → shaft speed', 'Omega/U'; ...
+    'Θ/U: motor command → shaft angle', 'Theta/U'; ...
+    'Accelerometer: true accel → reading', 'Ahat/Xdd'; ...
+    'RC filter: input → output voltage', 'Vf/Va'; ...
+    'Sensor chain: accel → filtered voltage', 'Vf/Xdd'; ...
+    'X/U: PWM → x, not available (no PWM data)', 'X/U'};
 
 NA_XU = 'not available: no PWM data in the TA simulation adaptation';
-HINT = 'Click the theory curve (either plot) or type a frequency.';
+HINT = 'Pick an input/output pair, then click the curve to identify ωₙ and ζ at that frequency';
 
 % ---- state shared by the nested callbacks ----
 S = struct('io', 'X/F', 'p', [], 'F', [], 'sim', [], 'data', [], 'x', [], 'zetaEdited', false, ...
     'dataCache', struct(), 'st', struct(), 'useData', false, 'dIdx', [], 'orderLines', {{}}, ...
-    'dataMsg', '', 'simFactors', [0.4 0.7 1 1.4 2.5]);
+    'dataMsg', '', 'caution', '', 'noSim', {{'normalized'}}, 'simFactors', [0.4 0.7 1 1.4 2.5]);
 
-% ---- layout ----
-g = uigridlayout(parentTab, [3 1], 'RowHeight', {64, '1x', 250}, 'Padding', [8 6 8 6], 'RowSpacing', 6);
+% ---- layout: left controls (300 px) | right plots and readout ----
+parentTab.BackgroundColor = sty.page;
+g = uigridlayout(parentTab, [1 2], 'ColumnWidth', {300, '1x'}, 'RowHeight', {'1x'}, 'Padding', 12, ...
+    'ColumnSpacing', 12, 'BackgroundColor', sty.page);
 
-% row 1: controls (two lines). Every component gets an explicit row/column (no reliance on auto-placement).
-gc = uigridlayout(g, [2 8], 'Padding', 0, 'RowSpacing', 4, 'ColumnSpacing', 8, ...
-    'ColumnWidth', {70, 330, 70, 90, 190, 190, 190, '1x'});
-place(uilabel(gc, 'Text', 'I/O pair', 'FontWeight', 'bold'), 1, 1);
-ui.io = uidropdown(gc, 'Items', items(:, 1)', 'ItemsData', items(:, 2)', 'Value', 'X/F');
-place(ui.io, 1, 2);
-ui.zetaLbl = uilabel(gc, 'Text', 'ζ (prototype)', 'HorizontalAlignment', 'right');
-place(ui.zetaLbl, 1, 3);
-ui.zeta = uieditfield(gc, 'numeric', 'Value', 0.2, 'Limits', [0 20], 'LowerLimitInclusive', 'on');
-place(ui.zeta, 1, 4);
-ui.sim = uicheckbox(gc, 'Text', 'Simulation points (sine runs)', 'Value', false);
-place(ui.sim, 1, 5);
-ui.dat = uicheckbox(gc, 'Text', 'Data points (matching I/O)', 'Value', true);
-place(ui.dat, 1, 6);
-ui.useDat = uicheckbox(gc, 'Text', 'Use data point for readout', 'Value', true);
-place(ui.useDat, 1, 7);
-ui.refresh = uibutton(gc, 'Text', 'Refresh from controls');
-place(ui.refresh, 1, 8);
-place(uilabel(gc, 'Text', 'Select f', 'FontWeight', 'bold'), 2, 1);
-ui.f = uispinner(gc, 'Value', 1, 'Step', 0.1, 'Limits', [1e-4 1e5], 'RoundFractionalValues', 'off', ...
-    'ValueDisplayFormat', '%.4g');
-place(ui.f, 2, 2);
-ui.fUnit = uilabel(gc, 'Text', 'Hz');
-place(ui.fUnit, 2, 3);
-ui.hint = uilabel(gc, 'Text', HINT, 'FontAngle', 'italic');
-place(ui.hint, 2, [4 8]);
+% --- left column: collapsible cards (each manages its own height; hidden rows take no space)
+left = uigridlayout(g, [4 1], 'RowHeight', {0, 0, 0, '1x'}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
+    'RowSpacing', 12, 'BackgroundColor', sty.page, 'Scrollable', 'on');
+left.Layout.Row = 1; left.Layout.Column = 1;
 
-% row 2: axes
-ga = uigridlayout(g, [2 1], 'Padding', 0, 'RowSpacing', 2);
-ax_mag = uiaxes(ga); ax_phase = uiaxes(ga);
-for ax = [ax_mag ax_phase]
-    ax.XScale = 'log'; ax.XGrid = 'on'; ax.YGrid = 'on'; ax.Box = 'on'; hold(ax, 'on');
-    try, disableDefaultInteractivity(ax); catch, end      % pan/zoom would swallow the click
-    try, ax.Toolbar.Visible = 'off'; catch, end
-    ax.HitTest = 'on'; ax.PickableParts = 'all';
+secIo = ui_section(left, 1, 'Input and output', true);
+rIo = secIo.addRow(36);
+ui.io = uidropdown(rIo, 'Items', items(:, 1)', 'ItemsData', items(:, 2)', 'Value', 'X/F', ...
+    'FontSize', sty.fontS, 'BackgroundColor', sty.card, 'FontColor', sty.ink, ...
+    'Tooltip', 'Which transfer function to show. The input of the pair is named in every entry.');
+rPath = secIo.addRow(40);
+ui.pathLbl = ui_style('hint', rPath, '');
+ui.pathLbl.VerticalAlignment = 'top';
+rZeta = secIo.addRow(36, {'1x', 90});
+ui.zetaLbl = ui_style('label', rZeta, '<i>ζ</i> of prototype');
+ui.zetaLbl.Layout.Row = 1; ui.zetaLbl.Layout.Column = 1;
+ui.zeta = uieditfield(rZeta, 'numeric', 'Value', 0.2, 'Limits', [0 20], 'LowerLimitInclusive', 'on', ...
+    'FontSize', sty.fontM, 'Tooltip', 'Damping ratio of the normalized prototype curve (0 to 20).');
+ui.zeta.Layout.Row = 1; ui.zeta.Layout.Column = 2;
+secIo.showRow(3, false);                          % only shown for the normalized prototype
+
+secF = ui_section(left, 2, 'Selected frequency', true);
+rF = secF.addRow(36, {'1x', 84});
+ui.f = uispinner(rF, 'Value', 1, 'Step', 0.1, 'Limits', [1e-4 1e5], 'RoundFractionalValues', 'off', ...
+    'ValueDisplayFormat', '%.4f', 'FontSize', sty.fontM, ...
+    'Tooltip', 'Frequency of the selected point. Clicking either curve sets it too.');
+ui.f.Layout.Row = 1; ui.f.Layout.Column = 1;
+ui.fUnit = uilabel(rF, 'Text', 'Hz', 'FontSize', sty.fontM, 'FontColor', sty.muted);
+ui.fUnit.Layout.Row = 1; ui.fUnit.Layout.Column = 2;
+
+secShow = ui_section(left, 3, 'Show on plots', true);
+rSim = secShow.addRow(30);
+ui.sim = uicheckbox(rSim, 'Text', 'Simulation points', 'Value', false, 'FontSize', sty.fontM, ...
+    'FontColor', sty.ink, 'Tooltip', 'Add points from short sine-wave runs of the model (MODEL).');
+rDat = secShow.addRow(30);
+ui.dat = uicheckbox(rDat, 'Text', 'Data points', 'Value', true, 'FontSize', sty.fontM, ...
+    'FontColor', sty.ink, 'Tooltip', ['Show the TA simulation points that match this pair (X/F or X/Yₘ). ' ...
+    'They are not hardware data.']);
+rUse = secShow.addRow(30);
+ui.useDat = uicheckbox(rUse, 'Text', 'Snap to data point', 'Value', true, 'FontSize', sty.fontM, ...
+    'FontColor', sty.ink, 'Tooltip', ['When the selected frequency is within 5 % of a data point, move to it ' ...
+    'and identify ωₙ and ζ from the data instead of the theory curve.']);
+rRef = secShow.addRow(40);
+ui.refresh = uibutton(rRef, 'Text', 'Refresh from controls', ...
+    'Tooltip', 'Redraw the curves with the current parameters of the Simulate tab.');
+ui_style('secondary', ui.refresh);
+
+% --- right column: title + hint (+ optional caution banner), plots, readout, details
+right = uigridlayout(g, [4 1], 'RowHeight', {48, '1x', 212, 0}, 'ColumnWidth', {'1x'}, 'Padding', 0, ...
+    'RowSpacing', 12, 'BackgroundColor', sty.page);
+right.Layout.Row = 1; right.Layout.Column = 2;
+
+tgrid = uigridlayout(right, [3 1], 'RowHeight', {26, 18, 0}, 'ColumnWidth', {'1x'}, 'Padding', [2 0 2 0], ...
+    'RowSpacing', 2, 'BackgroundColor', sty.page);
+tgrid.Layout.Row = 1;
+titleLbl = ui_style('label', tgrid, '<b>Frequency response</b>');
+titleLbl.Layout.Row = 1; titleLbl.FontSize = sty.fontL;
+ui.hint = ui_style('hint', tgrid, HINT);
+ui.hint.Layout.Row = 2;
+ui.warn = uilabel(tgrid, 'Text', '', 'WordWrap', 'on', 'FontSize', sty.fontS, 'FontColor', sty.warn, ...
+    'BackgroundColor', sty.warnSoft, 'Visible', 'off');
+ui.warn.Layout.Row = 3;
+
+plotCard = uipanel(right);
+ui_style('card', plotCard);
+plotCard.Layout.Row = 2;
+pgrid = uigridlayout(plotCard, [2 1], 'RowHeight', {'1x', '1x'}, 'ColumnWidth', {'1x'}, ...
+    'Padding', [10 10 10 8], 'RowSpacing', 4, 'BackgroundColor', sty.card);
+ax_mag = uiaxes(pgrid); ax_mag.Layout.Row = 1;
+ax_phase = uiaxes(pgrid); ax_phase.Layout.Row = 2;
+for axk = [ax_mag ax_phase]
+    ui_style('axes', axk);
+    axk.XScale = 'log';
+    hold(axk, 'on');
+    try, disableDefaultInteractivity(axk); catch, end      % pan/zoom would swallow the click
+    axk.HitTest = 'on'; axk.PickableParts = 'all';
 end
 ax_mag.YScale = 'log';
 ax_mag.XTickLabel = {};
 
-% row 3: readout (below the graphs)
-gr = uigridlayout(g, [1 2], 'Padding', 0, 'ColumnWidth', {540, '1x'}, 'ColumnSpacing', 8);
-pl = uipanel(gr, 'Title', 'Selected point readout');
-gl = uigridlayout(pl, [7 4], 'Padding', [6 4 6 4], 'RowSpacing', 2, 'ColumnSpacing', 6, ...
-    'ColumnWidth', {96, '1x', 96, '1x'}, 'RowHeight', {20, 20, 20, 20, 36, 36, '1x'});
-names = {'f (Hz)', 'f', 1, 1; 'ω (rad/s)', 'w', 1, 3; '|H| (units)', 'mag', 2, 1; 'M = |H|/|H0|', 'M', 2, 3; ...
-    'φ (deg)', 'phi', 3, 1; 'a = cos φ / M', 'a', 3, 3; '1 − a', 'oma', 4, 1; 'ωn_est (rad/s)', 'wn', 4, 3};
-for i = 1:size(names, 1)
-    place(uilabel(gl, 'Text', names{i, 1}, 'FontWeight', 'bold', 'FontSize', 11), names{i, 3}, names{i, 4});
-    ui.(['ro_' names{i, 2}]) = uilabel(gl, 'Text', '-', 'FontSize', 11);
-    place(ui.(['ro_' names{i, 2}]), names{i, 3}, names{i, 4} + 1);
-end
-wide = {'ζ_est', 'zeta', 5; 'source', 'src', 6};
-for i = 1:size(wide, 1)
-    place(uilabel(gl, 'Text', wide{i, 1}, 'FontWeight', 'bold', 'FontSize', 11), wide{i, 3}, 1);
-    ui.(['ro_' wide{i, 2}]) = uilabel(gl, 'Text', '-', 'FontSize', 11, 'WordWrap', 'on');
-    place(ui.(['ro_' wide{i, 2}]), wide{i, 3}, [2 4]);
-end
-ui.note = uitextarea(gl, 'Editable', 'off', 'FontSize', 11, 'Value', {''});
-place(ui.note, 7, [1 4]);
-ptxt = uipanel(gr, 'Title', 'Likely order (hypothesis, with limits) and validity');
-gt = uigridlayout(ptxt, [1 1], 'Padding', 4);
-ui.order = uitextarea(gt, 'Editable', 'off', 'FontSize', 11, 'Value', {''});
+% readout card: value tiles
+readCard = uipanel(right);
+ui_style('card', readCard);
+readCard.Layout.Row = 3;
+cardG = uigridlayout(readCard, [4 1], 'RowHeight', {20, 54, 62, 32}, 'ColumnWidth', {'1x'}, ...
+    'Padding', [14 10 14 10], 'RowSpacing', 6, 'BackgroundColor', sty.card);
+roHead = ui_style('label', cardG, '<b>Selected point</b>');
+roHead.Layout.Row = 1;
+tilesA = uigridlayout(cardG, [1 5], 'ColumnWidth', {'1x', '1.2x', '1.4x', '1.4x', '1x'}, 'RowHeight', {'1x'}, ...
+    'Padding', 0, 'ColumnSpacing', 8, 'BackgroundColor', sty.card);
+tilesA.Layout.Row = 2;
+ui.ro_f = makeTile(tilesA, 1, 'frequency <i>f</i>', 'Frequency of the selected point.', sty.fontL);
+ui.ro_w = makeTile(tilesA, 2, 'angular freq. <i>ω</i>', 'Angular frequency ω = 2πf.', sty.fontL);
+ui.ro_mag = makeTile(tilesA, 3, 'gain |<i>H</i>|', ...
+    'Magnitude of the selected transfer function, in the units shown on the plot axis.', sty.fontL);
+ui.ro_M = makeTile(tilesA, 4, '<i>M</i> = |<i>H</i>| / |<i>H</i><sub>0</sub>|', ...
+    'Gain normalized by the DC gain H0 of the same pair.', sty.fontL);
+ui.ro_phi = makeTile(tilesA, 5, 'phase <i>φ</i>', 'Phase of the output relative to the input, in degrees.', sty.fontL);
+tilesB = uigridlayout(cardG, [1 4], 'ColumnWidth', {'1x', '1.2x', '1.6x', '2.2x'}, 'RowHeight', {'1x'}, ...
+    'Padding', 0, 'ColumnSpacing', 8, 'BackgroundColor', sty.card);
+tilesB.Layout.Row = 3;
+ui.ro_a = makeTile(tilesB, 1, '<i>a</i> = cos <i>φ</i> / <i>M</i>', ...
+    'Pointwise quantity a of the second-order prototype (dimensionless).', sty.fontM);
+ui.ro_oma = makeTile(tilesB, 2, '1 − <i>a</i> check', ...
+    'The pointwise formulas need 1 − a > 0, otherwise ωₙ cannot be recovered at this frequency.', sty.fontM);
+ui.ro_wn = makeTile(tilesB, 3, 'ω<sub>n</sub> estimate', ...
+    'Natural frequency estimated at this single frequency. Only valid for the normalized second-order prototype.', sty.fontM);
+ui.ro_zeta = makeTile(tilesB, 4, '<i>ζ</i> estimate', ...
+    'Damping ratio estimated at this single frequency. Hover for the full text.', sty.fontM);
+ui.ro_src = uilabel(cardG, 'Text', '-', 'FontSize', sty.fontS, 'FontColor', sty.muted, 'WordWrap', 'on', ...
+    'VerticalAlignment', 'top');
+ui.ro_src.Layout.Row = 4;
 
-ui.refresh.ButtonPushedFcn = @(~, ~) redraw();
+% details (collapsed): validity note | likely order
+secDet = ui_section(right, 4, 'Details: validity and likely order', false);
+rDet = secDet.addRow(200, {'1x', '1.7x'});
+ui.note = uitextarea(rDet, 'Editable', 'off', 'FontSize', sty.fontS, 'Value', {''}, ...
+    'Tooltip', 'Whether the pointwise formulas apply at the selected point, and why not if they do not.');
+ui.note.Layout.Row = 1; ui.note.Layout.Column = 1;
+ui.order = uitextarea(rDet, 'Editable', 'off', 'FontSize', sty.fontS, 'Value', {''}, ...
+    'Tooltip', 'Likely model order (a hypothesis with its evidence and limits).');
+ui.order.Layout.Row = 1; ui.order.Layout.Column = 2;
+
+ui.refresh.ButtonPushedFcn = @(~, ~) refreshAll();
 ui.io.ValueChangedFcn = @onIo;
 ui.zeta.ValueChangedFcn = @(~, ~) onZeta();
 ui.sim.ValueChangedFcn = @(~, ~) redraw();
@@ -145,13 +213,20 @@ ax_mag.ButtonDownFcn = @onAxisClick;
 ax_phase.ButtonDownFcn = @onAxisClick;
 
 h = struct('ax_mag', ax_mag, 'ax_phase', ax_phase, 'line_mag', [], 'line_phase', [], ...
-    'mark_mag', [], 'mark_phase', [], 'ui', ui);
-api = struct('update', @redraw, 'select', @select, 'selectFrequency', @selectFrequency, ...
+    'mark_mag', [], 'mark_phase', [], 'cross_mag_v', [], 'cross_mag_h', [], ...
+    'cross_phase_v', [], 'cross_phase_h', [], 'ui', ui);
+api = struct('update', @refreshAll, 'select', @select, 'selectFrequency', @selectFrequency, ...
     'selectIo', @selectIo, 'click', @click, 'setSimFactors', @setSimFactors, 'state', @getState, ...
     'handles', @getHandles);
 redraw();
 
 % =============================================================== callbacks
+    function refreshAll()
+        % api.update and the Refresh button: forget which pairs failed to simulate, then redraw
+        S.noSim = {'normalized'};
+        redraw();
+    end
+
     function onIo(~, ~)
         S.io = char(ui.io.Value);
         S.x = [];
@@ -169,7 +244,7 @@ redraw();
         x = NaN;
         try, x = ev.IntersectionPoint(1); catch, end
         if ~isfinite(x)
-            try, x = ancestor(src, 'axes').CurrentPoint(1, 1); catch, end
+            try, axc = ancestor(src, 'axes'); x = axc.CurrentPoint(1, 1); catch, end
         end
         click(x);
     end
@@ -231,25 +306,25 @@ redraw();
             % last resort: the tab must never take the app down
             try, drawNA(['not available: ' ME.message]); catch, end
         end
+        try, applyVisibility(); catch, end
     end
 
     function doRedraw()
         S.io = char(ui.io.Value);
         isNorm = strcmp(S.io, 'normalized');
-        ui.zeta.Visible = isNorm; ui.zetaLbl.Visible = isNorm;
-        if isNorm, ui.fUnit.Text = 'r = ω/ωn'; else, ui.fUnit.Text = 'Hz'; end
+        if isNorm, ui.fUnit.Text = 'r = ω/ωₙ'; else, ui.fUnit.Text = 'Hz'; end
         S.p = currentParams();
         if isNorm && ~S.zetaEdited
             try
                 if isfield(S.p, 'engaged') && S.p.engaged, sub = 'engaged'; else, sub = 'free'; end
-                z = poles_zeros(S.p, sub).zeta(1);
+                pzN = poles_zeros(S.p, sub);
+                z = pzN.zeta(1);
                 if isfinite(z) && z >= 0, ui.zeta.Value = min(z, 20); end
             catch
             end
         end
-        cla(ax_mag); cla(ax_phase);
-        S.F = []; S.sim = []; S.data = []; S.dataMsg = '';
-        hold(ax_mag, 'on'); hold(ax_phase, 'on');
+        resetAxes();
+        S.F = []; S.sim = []; S.data = []; S.dataMsg = ''; S.caution = '';
         if strcmp(S.io, 'X/U')
             drawNA(NA_XU);
             return
@@ -267,6 +342,38 @@ redraw();
             S.x = defaultX();
         end
         select(clampX(S.x));
+        updateBanner();
+    end
+
+    function applyVisibility()
+        % show only the controls that apply to the current pair (hidden rows take no space)
+        io = S.io;
+        isNA = strcmp(io, 'X/U');
+        isNorm = strcmp(io, 'normalized');
+        canSim = ~isNA && ~any(strcmp(io, S.noSim));
+        canData = any(strcmp(io, {'X/F', 'X/Ym', 'X/Ym_caseC'}));
+        secIo.showRow(3, isNorm);
+        secF.setShown(~isNA);
+        secShow.showRow(1, canSim);
+        secShow.showRow(2, canData);
+        secShow.showRow(3, canData && logical(ui.dat.Value));
+        secShow.showRow(4, ~isNA);
+        secShow.setShown(~isNA);
+    end
+
+    function resetAxes()
+        % empty both axes (also hidden children) and restore the normal tick / grid state
+        for ax = [ax_mag ax_phase]
+            delete(allchild(ax));
+            set(ax, 'XTickMode', 'auto', 'YTickMode', 'auto', 'YTickLabelMode', 'auto', ...
+                'XLimMode', 'auto', 'YLimMode', 'auto');
+            ax.XGrid = 'on'; ax.YGrid = 'on';
+            xlabel(ax, ''); ylabel(ax, ''); title(ax, '');
+            hold(ax, 'on');
+        end
+        ax_phase.XTickLabelMode = 'auto';
+        ax_mag.XTickLabel = {};
+        legend(ax_mag, 'off');
     end
 
 % =============================================================== builders
@@ -310,13 +417,14 @@ redraw();
     end
 
     function buildSim()
-        if ~ui.sim.Value || strcmp(S.io, 'normalized'), return, end
+        if ~ui.sim.Value || any(strcmp(S.io, S.noSim)), return, end
         try
             wc = charFreq(S.p, S.io);
             fl = unit_conv(wc, 'rad/s', 'Hz') * S.simFactors;
             fs = frf_by_simulation(S.p, S.io, fl);
             S.sim = struct('x', fs.f, 'mag', fs.mag*S.F.scale, 'phase', fs.phase_deg, 'label', fs.label);
         catch ME
+            S.noSim{end+1} = S.io;           % this pair has no simulation points: hide the checkbox
             app.setStatus(['FRF tab: simulation points not available for ' S.io ': ' ME.message]);
         end
     end
@@ -329,28 +437,29 @@ redraw();
                     if ~isfield(S.dataCache, 'xym')
                         D = lab2_xym_points();
                         % reference DC gain of the TA engaged configuration, from frf_theory (no formula here)
-                        H0 = frf_theory(oscar_params('ta_engaged_required'), 1, 'X/Ym').H0;
+                        Fref = frf_theory(oscar_params('ta_engaged_required'), 1, 'X/Ym');
+                        H0 = Fref.H0;
                         S.dataCache.xym = struct('D', D, 'H0', H0);
                     end
                     D = S.dataCache.xym.D;
                     S.data = struct('x', D.f_Hz, 'w', D.w_rad_s, 'mag', D.gain_mm_per_mm, 'phase', D.phase_deg, ...
                         'H', D.H, 'H0', S.dataCache.xym.H0, 'label', D.label, ...
-                        'legend', sprintf('%s: X/Ym Case C sweep', source_label('TA_SIM')), ...
+                        'legend', sprintf('%s: X/Yₘ Case C sweep', source_label('TA_SIM')), ...
                         'note', 'TA X/Ym Case C sweep');
                 case 'X/F'
                     if ~isfield(S.dataCache, 'xf')
                         SF = load_lab2_summary('XF');
                         pp = SF.params;
                         pTa = oscar_params('ta_partA_c4', 'm', pp.m_kg, 'k0', pp.k_N_m, 'c0', pp.c_N_s_m);
-                        S.dataCache.xf = struct('SF', SF, 'H0', frf_theory(pTa, 1, 'X/F').H0);
+                        Fref = frf_theory(pTa, 1, 'X/F');
+                        S.dataCache.xf = struct('SF', SF, 'H0', Fref.H0);
                     end
                     SF = S.dataCache.xf.SF; pp = SF.params;
                     S.data = struct('x', SF.f_Hz, 'w', SF.w_rad_s, 'mag', SF.gain_mm_per_N, 'phase', SF.phase_deg, ...
                         'H', SF.gain_m_per_N .* exp(1i*unit_conv(SF.phase_deg, 'deg', 'rad')), ...
                         'H0', S.dataCache.xf.H0, 'label', SF.label, ...
-                        'legend', sprintf('%s: X/F summary, TA cart m %g, k %g, c %g', source_label('TA_SIM'), ...
-                            pp.m_kg, pp.k_N_m, pp.c_N_s_m), ...
-                        'note', sprintf('TA X/F force sweep with the TA cart (m %g kg, k %g N/m, c %g N*s/m)', ...
+                        'legend', sprintf('%s: X/F', source_label('TA_SIM')), ...
+                        'note', sprintf('TA X/F force sweep with the TA cart (m %g kg, k %g N/m, c %g N·s/m)', ...
                             pp.m_kg, pp.k_N_m, pp.c_N_s_m));
                 otherwise
                     S.data = [];
@@ -364,12 +473,29 @@ redraw();
     function drawNA(reason)
         % nothing to plot: X/U (CLAUDE.md rules 7, 8) or a failure, shown as "not available: <reason>"
         io = S.io;
-        S.x = []; S.F = []; S.sim = []; S.data = [];
-        cla(ax_mag); cla(ax_phase);
-        title(ax_mag, [io ':  ' reason], 'FontSize', 11, 'Interpreter', 'none');
-        ylabel(ax_mag, sprintf('|%s|', io), 'Interpreter', 'none');
-        ylabel(ax_phase, 'phase (deg)'); xlabel(ax_phase, 'frequency f (Hz)');
-        legend(ax_mag, 'off');
+        S.x = []; S.F = []; S.sim = []; S.data = []; S.caution = '';
+        resetAxes();
+        for ax = [ax_mag ax_phase]
+            set(ax, 'XTick', [], 'YTick', [], 'XGrid', 'off', 'YGrid', 'off');
+        end
+        title(ax_mag, [io ': not available'], 'Interpreter', 'none', 'FontSize', sty.fontM, 'Color', sty.muted);
+        if strcmp(io, 'X/U')
+            bigTxt = 'not available: no PWM data';
+            smallTxt = {'X/U maps a PWM count to cart displacement (mm per PWM count).', ...
+                'The TA simulation has no PWM data, and X/U is never replaced by', ...
+                'X/F or X/Yₘ (different input and units).'};
+        else
+            bigTxt = wrapText(reason, 64);
+            smallTxt = {};
+        end
+        text(ax_mag, 0.5, 0.58, bigTxt, 'Units', 'normalized', 'HorizontalAlignment', 'center', ...
+            'VerticalAlignment', 'bottom', 'FontSize', sty.fontL, 'FontWeight', 'bold', 'Color', sty.ink, ...
+            'Interpreter', 'none', 'PickableParts', 'none');
+        if ~isempty(smallTxt)
+            text(ax_mag, 0.5, 0.50, smallTxt, 'Units', 'normalized', 'HorizontalAlignment', 'center', ...
+                'VerticalAlignment', 'top', 'FontSize', sty.fontS, 'Color', sty.muted, ...
+                'Interpreter', 'none', 'PickableParts', 'none');
+        end
         if strcmp(io, 'X/U')
             loaderMsg = '';
             try, load_lab2_summary('XU'); catch ME, loaderMsg = ME.message; end
@@ -380,71 +506,98 @@ redraw();
         end
         S.st = struct('ioType', io, 'available', false, 'reason', reason, 'zeta_text', reason, ...
             'wn_text', reason, 'identifiable', false, 'x', []);
-        setRo('f', '-'); setRo('w', '-'); setRo('mag', '-'); setRo('M', '-'); setRo('phi', '-');
-        setRo('a', '-'); setRo('oma', '-'); setRo('wn', '-');
-        ui.ro_zeta.Text = reason;
-        ui.ro_src.Text = '-';
+        clearReadout(reason);
         ui.note.Value = {note};
         ui.order.Value = {reason};
         S.orderLines = {reason};
+        ui.pathLbl.Text = '';
         ui.hint.Text = HINT;
         h.line_mag = []; h.line_phase = []; h.mark_mag = []; h.mark_phase = [];
+        h.cross_mag_v = []; h.cross_mag_h = []; h.cross_phase_v = []; h.cross_phase_h = [];
+        updateBanner();
+    end
+
+    function clearReadout(reason)
+        for key = {'f', 'w', 'mag', 'M', 'phi', 'a', 'oma', 'wn'}
+            setRo(key{1}, '-');
+        end
+        ui.ro_zeta.Text = reason; ui.ro_zeta.Tooltip = reason;
+        ui.ro_wn.Tooltip = '';
+        ui.ro_src.Text = '-';
     end
 
     function drawCurves()
         F = S.F; io = S.io;
         isNorm = strcmp(io, 'normalized');
-        lbl = sprintf('theory (%s): %s', source_label('MODEL'), theoryTag());
-        h.line_mag = plot(ax_mag, F.x, F.magDisp, '-', 'Color', C.model, 'LineWidth', 1.8, 'DisplayName', lbl, ...
+        lbl = sprintf('Theory (%s): %s', source_label('MODEL'), theoryTag());
+        h.line_mag = plot(ax_mag, F.x, F.magDisp, '-', 'Color', sty.accent, 'LineWidth', 1.8, 'DisplayName', lbl, ...
             'HitTest', 'on', 'PickableParts', 'visible', 'ButtonDownFcn', @onAxisClick);
-        h.line_phase = plot(ax_phase, F.x, F.phase_deg, '-', 'Color', C.model, 'LineWidth', 1.8, ...
+        h.line_phase = plot(ax_phase, F.x, F.phase_deg, '-', 'Color', sty.accent, 'LineWidth', 1.8, ...
             'HandleVisibility', 'off', 'HitTest', 'on', 'PickableParts', 'visible', 'ButtonDownFcn', @onAxisClick);
         if ~isempty(S.sim)
-            plot(ax_mag, S.sim.x, S.sim.mag, 's', 'Color', C.sim, 'MarkerFaceColor', C.sim, 'MarkerSize', 7, ...
-                'DisplayName', sprintf('%s (simulated sine runs)', source_label('MODEL')), 'PickableParts', 'none');
-            plot(ax_phase, S.sim.x, S.sim.phase, 's', 'Color', C.sim, 'MarkerFaceColor', C.sim, 'MarkerSize', 7, ...
+            plot(ax_mag, S.sim.x, S.sim.mag, 's', 'Color', sty.good, 'MarkerFaceColor', sty.good, 'MarkerSize', 7, ...
+                'DisplayName', sprintf('%s: sine runs', source_label('MODEL')), 'PickableParts', 'none');
+            plot(ax_phase, S.sim.x, S.sim.phase, 's', 'Color', sty.good, 'MarkerFaceColor', sty.good, 'MarkerSize', 7, ...
                 'HandleVisibility', 'off', 'PickableParts', 'none');
         end
         if ~isempty(S.data)
-            plot(ax_mag, S.data.x, S.data.mag, 'd', 'Color', C.data, 'MarkerFaceColor', C.data, 'MarkerSize', 7, ...
+            plot(ax_mag, S.data.x, S.data.mag, 'd', 'Color', sty.data, 'MarkerFaceColor', sty.data, 'MarkerSize', 7, ...
                 'DisplayName', S.data.legend, 'PickableParts', 'none');
-            plot(ax_phase, S.data.x, S.data.phase, 'd', 'Color', C.data, 'MarkerFaceColor', C.data, 'MarkerSize', 7, ...
+            plot(ax_phase, S.data.x, S.data.phase, 'd', 'Color', sty.data, 'MarkerFaceColor', sty.data, 'MarkerSize', 7, ...
                 'HandleVisibility', 'off', 'PickableParts', 'none');
         end
-        h.mark_mag = plot(ax_mag, NaN, NaN, 'o', 'Color', C.sel, 'LineWidth', 2, 'MarkerSize', 13, ...
-            'DisplayName', 'selected point', 'PickableParts', 'none');
-        h.mark_phase = plot(ax_phase, NaN, NaN, 'o', 'Color', C.sel, 'LineWidth', 2, 'MarkerSize', 13, ...
-            'HandleVisibility', 'off', 'PickableParts', 'none');
+        % selection: crosshair (dashed) + ring marker, kept out of the legend
+        xhair = {'--', 'Color', sty.muted, 'LineWidth', 0.8, 'HandleVisibility', 'off', 'PickableParts', 'none'};
+        h.cross_mag_v = plot(ax_mag, [NaN NaN], [NaN NaN], xhair{:});
+        h.cross_mag_h = plot(ax_mag, [NaN NaN], [NaN NaN], xhair{:});
+        h.cross_phase_v = plot(ax_phase, [NaN NaN], [NaN NaN], xhair{:});
+        h.cross_phase_h = plot(ax_phase, [NaN NaN], [NaN NaN], xhair{:});
+        ring = {'o', 'Color', sty.ink, 'MarkerFaceColor', sty.card, 'LineWidth', 2, 'MarkerSize', 10, ...
+            'HandleVisibility', 'off', 'PickableParts', 'none'};
+        h.mark_mag = plot(ax_mag, NaN, NaN, ring{:});
+        h.mark_phase = plot(ax_phase, NaN, NaN, ring{:});
         if isNorm
-            xlabel(ax_phase, 'frequency ratio r = ω/ω_n');
-            ylabel(ax_mag, '|H| = |1/(1 - r^2 + j2ζr)| (dimensionless)');
+            xlabel(ax_phase, 'frequency ratio  r = \omega/\omega_n');
+            ylabel(ax_mag, '|H| (dimensionless)');
         else
-            xlabel(ax_phase, 'frequency f (Hz)');
-            ylabel(ax_mag, sprintf('|%s| (%s)', io, F.unitsDisp), 'Interpreter', 'none');
+            xlabel(ax_phase, 'f (Hz)');
+            ylabel(ax_mag, sprintf('|%s| (%s)', texIo(io), F.unitsDisp));
         end
-        ylabel(ax_phase, 'phase of output rel. to input (deg)');
-        title(ax_mag, sprintf('%s   |   input: %s   |   output: %s', io, F.input_name, F.output_name), ...
-            'FontSize', 10, 'Interpreter', 'none');
-        legend(ax_mag, 'Location', 'southwest', 'FontSize', 9, 'Interpreter', 'none');
+        ylabel(ax_phase, '\phi (deg)');
+        legend(ax_mag, 'Location', 'best', 'FontSize', sty.fontS - 1, 'Interpreter', 'none');
         % data may lie outside the theory range: widen
         allx = F.x(:);
         if ~isempty(S.data), allx = [allx; S.data.x(:)]; end
         xlim(ax_mag, [min(allx) max(allx)]); xlim(ax_phase, [min(allx) max(allx)]);
-        if isempty(S.dataMsg), ui.hint.Text = HINT; else, ui.hint.Text = [HINT '  ' S.dataMsg]; end
+        ax_mag.YLim = ax_mag.YLim; ax_phase.YLim = ax_phase.YLim;    % freeze so the crosshair spans the plot
+        ui.pathLbl.Text = ['Input: ' F.input_name '. Output: ' F.output_name '.'];
+        ui.hint.Text = HINT;
     end
 
     function t = theoryTag()
+        % short legend tag: preset name (or the prototype's zeta)
+        p = S.p; io = S.io;
+        if isempty(p), t = ''; return, end
+        nm = '';
+        if isfield(p, 'name'), nm = p.name; end
+        if strcmp(io, 'normalized'), t = sprintf('ζ = %.4g', ui.zeta.Value); else, t = nm; end
+    end
+
+    function t = theoryDetail()
+        % parameter list of the theory curve for the source line
         p = S.p; io = S.io;
         if isempty(p), t = ''; return, end
         nm = '';
         if isfield(p, 'name'), nm = p.name; end
         switch io
             case 'normalized', t = sprintf('ζ = %.4g', ui.zeta.Value);
-            case 'X/F', t = sprintf('%s: m %.3g, k0 %.3g, c0 %.3g', nm, p.m, p.k0, p.c0);
+            case 'X/F', t = sprintf('%s: m %s kg, k₀ %s N/m, c₀ %s N·s/m', nm, fmtNum(p.m), fmtNum(p.k0), fmtNum(p.c0));
             case 'X/Ym'
-                t = sprintf('%s: m %.3g, k0 %.3g, c0 %.3g, kc %.3g', nm, p.m, p.k0, p.c0, p.kc);
+                t = sprintf('%s: m %s kg, k₀ %s N/m, c₀ %s N·s/m, k_c %s N/m', nm, fmtNum(p.m), fmtNum(p.k0), ...
+                    fmtNum(p.c0), fmtNum(p.kc));
             case 'X/Ym_caseC'
-                t = sprintf('%s: m %.3g, k0 %.3g, c0 %.3g, kc %.3g, cm %.3g', nm, p.m, p.k0, p.c0, p.kc, p.cm);
+                t = sprintf('%s: m %s kg, k₀ %s N/m, c₀ %s N·s/m, k_c %s N/m, c_m %s N·s/m', nm, fmtNum(p.m), ...
+                    fmtNum(p.k0), fmtNum(p.c0), fmtNum(p.kc), fmtNum(p.cm));
             otherwise, t = nm;
         end
     end
@@ -456,8 +609,7 @@ redraw();
             doReadout();
         catch ME
             reason = ['not available: ' ME.message];
-            for key = {'f', 'w', 'mag', 'M', 'phi', 'a', 'oma', 'wn'}, setRo(key{1}, '-'); end
-            ui.ro_zeta.Text = reason; ui.ro_src.Text = '-';
+            clearReadout(reason);
             ui.note.Value = {reason};
             S.st = struct('ioType', S.io, 'available', true, 'identifiable', false, 'reason', reason, ...
                 'zeta_text', reason, 'wn_text', reason, 'x', S.x);
@@ -486,7 +638,7 @@ redraw();
             H0 = Fs.H0;
             if ~isfinite(H0) || H0 == 0, H0 = 1; noH0 = true; end   % Theta/U (integrator): refused anyway
             magDisp = Fs.mag * S.F.scale;
-            srcTxt = sprintf('%s  (theory curve, %s)', source_label('MODEL'), theoryTag());
+            srcTxt = sprintf('%s  (theory curve, %s)', source_label('MODEL'), theoryDetail());
         end
         pw = pointwise_id(Hs, w, H0, io);
         st = struct('ioType', io, 'available', true, 'fromData', useData, 'f_Hz', f, 'w', w, ...
@@ -494,10 +646,10 @@ redraw();
             'one_minus_a', pw.one_minus_a, 'wn', pw.wn, 'zeta', pw.zeta, 'identifiable', pw.identifiable, ...
             'reason', pw.reason{1}, 'valid', pw.valid, 'validity_note', pw.validity_note, 'pw', pw, ...
             'x', x, 'source', srcTxt);
-        % wn, zeta text
+        % wn, zeta text (the words "not reliably identifiable" stay exactly as the tests and CLAUDE.md rule 7 expect)
         if pw.identifiable
-            wnTxt = sprintf('%.5g', pw.wn);
-            zTxt = sprintf('%.5g', pw.zeta);
+            if isNorm, wnTxt = sprintf('%s (× ωₙ)', fmtNum(pw.wn)); else, wnTxt = fmt_qty(pw.wn, 'rad/s'); end
+            zTxt = fmtNum(pw.zeta);
             if ~isempty(pw.reason{1}), zTxt = [zTxt '   (' pw.reason{1} ')']; end
         else
             wnTxt = 'not reliably identifiable';
@@ -509,46 +661,87 @@ redraw();
         end
         if isNorm
             setRo('f', 'n/a (normalized)');
-            setRo('w', sprintf('r = %.6g', w));
-            if pw.identifiable, wnTxt = sprintf('%.5g (in units of ωn)', pw.wn); end
+            setRo('w', ['r = ' fmtNum(w)]);
         else
-            setRo('f', sprintf('%.5g', f));
-            setRo('w', sprintf('%.5g', w));
+            setRo('f', fmt_qty(f, 'Hz'));
+            setRo('w', fmt_qty(w, 'rad/s'));
         end
-        setRo('mag', sprintf('%.5g %s', magDisp, S.F.unitsDisp));
+        unitTxt = S.F.unitsDisp;
+        if strcmp(unitTxt, '-'), unitTxt = ''; end
+        setRo('mag', strtrim([fmtNum(magDisp) ' ' unitTxt]));
         if noH0
             setRo('M', 'n/a (no finite DC gain)'); setRo('a', 'n/a'); setRo('oma', 'n/a');
         else
-            setRo('M', sprintf('%.5g', pw.M));
-            setRo('a', sprintf('%.5g', pw.a));
-            setRo('oma', sprintf('%.5g', pw.one_minus_a));
+            setRo('M', fmtNum(pw.M));
+            setRo('a', fmtNum(pw.a));
+            if pw.one_minus_a > 0, chk = '  (OK, > 0)'; else, chk = '  (fails: must be > 0)'; end
+            setRo('oma', [fmtNum(pw.one_minus_a) chk]);
         end
-        setRo('phi', sprintf('%.5g', pw.phi_deg));
+        if isfinite(pw.phi_deg), setRo('phi', sprintf('%.2f°', pw.phi_deg)); else, setRo('phi', '—'); end
         setRo('wn', wnTxt);
+        ui.ro_wn.Tooltip = wnTxt;
         ui.ro_zeta.Text = zTxt;
-        ui.ro_src.Text = srcTxt;
+        ui.ro_zeta.Tooltip = zTxt;
+        ui.ro_src.Text = ['Source: ' srcTxt];
         st.wn_text = wnTxt; st.zeta_text = zTxt;
         S.st = st;
         note = sprintf('Validity: %s', validityLine(pw));
+        if ~pw.identifiable, note = [note '  Result: ' zTxt '.']; end
+        S.caution = '';
         if useData && strcmp(io, 'X/Ym')
             note = [note ' CAUTION: the TA data are Case C (cm > 0) but the required X/Ym model has cm = 0, so this ' ...
                 'estimate treats Case C data as the required model (tests/demo_cp3.m); use X/Ym Case C for the honest label.'];
+            S.caution = ['Caution: the TA data are Case C (cₘ ≠ 0) but this pair is the required model (cₘ = 0). ' ...
+                'Choose X/Yₘ Case C to compare like with like.'];
         end
         ui.note.Value = {note};
+        updateBanner();
         % markers
         if useData
             yph = S.data.phase(S.dIdx);
         else
             yph = pw.phi_deg;
         end
-        set(h.mark_mag, 'XData', x, 'YData', magDisp);
-        set(h.mark_phase, 'XData', x, 'YData', yph);
+        placeMarkers(x, magDisp, yph);
         updateOrder();
+    end
+
+    function placeMarkers(x, ymag, yphase)
+        % ring marker + crosshair at the selected point on both plots
+        set(h.mark_mag, 'XData', x, 'YData', ymag);
+        set(h.mark_phase, 'XData', x, 'YData', yphase);
+        try
+            xl = ax_mag.XLim; yl = ax_mag.YLim;
+            set(h.cross_mag_v, 'XData', [x x], 'YData', yl);
+            set(h.cross_mag_h, 'XData', xl, 'YData', [ymag ymag]);
+            xl = ax_phase.XLim; yl = ax_phase.YLim;
+            set(h.cross_phase_v, 'XData', [x x], 'YData', yl);
+            set(h.cross_phase_h, 'XData', xl, 'YData', [yphase yphase]);
+        catch
+        end
+    end
+
+    function updateBanner()
+        % one amber line under the hint, only when there is something to warn about
+        msgs = {};
+        if ~isempty(S.dataMsg), msgs{end+1} = S.dataMsg; end
+        if ~isempty(S.caution), msgs{end+1} = S.caution; end
+        if isempty(msgs)
+            ui.warn.Visible = 'off';
+            ui.warn.Text = '';
+            tgrid.RowHeight = {26, 18, 0};
+            right.RowHeight{1} = 48;
+        else
+            ui.warn.Text = strjoin(msgs, '  ');
+            ui.warn.Visible = 'on';
+            tgrid.RowHeight = {26, 18, 34};
+            right.RowHeight{1} = 84;
+        end
     end
 
     function s = validityLine(pw)
         if pw.valid
-            s = 'the pair is the normalized 2nd-order prototype, so the pointwise formulas apply (check 1 - a > 0).';
+            s = 'the pair is the normalized 2nd-order prototype, so the pointwise formulas apply (check 1 − a > 0).';
         else
             s = pw.validity_note;
         end
@@ -620,10 +813,58 @@ redraw();
 end
 
 % ================================================================ local functions (no nesting needed)
-function place(c, row, col)
-%PLACE  Put a uicomponent at an explicit grid row/column (scalar or [first last]).
-c.Layout.Row = row;
-c.Layout.Column = col;
+function lbl = makeTile(parent, col, capHtml, tip, fs)
+%MAKETILE  One value tile: small muted HTML caption over a bold value label; returns the value label.
+sty = ui_style();
+tg = uigridlayout(parent, [2 1], 'RowHeight', {16, '1x'}, 'ColumnWidth', {'1x'}, 'Padding', [10 6 10 6], ...
+    'RowSpacing', 0, 'BackgroundColor', sty.page);
+tg.Layout.Row = 1; tg.Layout.Column = col;
+cap = ui_style('label', tg, capHtml);
+cap.FontSize = sty.fontS; cap.FontColor = sty.muted; cap.Tooltip = tip;
+cap.Layout.Row = 1;
+lbl = uilabel(tg, 'Text', '-', 'FontSize', fs, 'FontWeight', 'bold', 'FontColor', sty.ink, 'WordWrap', 'on', ...
+    'VerticalAlignment', 'top', 'Tooltip', tip);
+lbl.Layout.Row = 2;
+end
+
+function t = fmtNum(v)
+%FMTNUM  About 4 significant figures in fixed decimals (never e-notation); '—' for NaN / empty.
+if isempty(v) || ~isfinite(v), t = '—'; return, end
+if abs(v) < 1e-12, t = '0'; return, end
+d = min(max(3 - floor(log10(abs(v))), 0), 8);
+t = sprintf('%.*f', d, v);
+end
+
+function c = wrapText(txt, n)
+%WRAPTEXT  Split text at spaces into a cell array of lines of about n characters (for text objects).
+words = strsplit(char(txt), ' ');
+c = {};
+cur = '';
+for k = 1:numel(words)
+    if isempty(cur), cand = words{k}; else, cand = [cur ' ' words{k}]; end
+    if numel(cand) > n && ~isempty(cur)
+        c{end+1} = cur; %#ok<AGROW>
+        cur = words{k};
+    else
+        cur = cand;
+    end
+end
+c{end+1} = cur;
+end
+
+function t = texIo(io)
+%TEXIO  TeX axis-label form of an I/O key (subscripts, Greek letters).
+switch io
+    case 'X/F', t = 'X/F';
+    case 'X/Ym', t = 'X/Y_m';
+    case 'X/Ym_caseC', t = 'X/Y_m (Case C)';
+    case 'Omega/U', t = '\Omega/U';
+    case 'Theta/U', t = '\Theta/U';
+    case 'Ahat/Xdd', t = 'a_{sensor}/a_{true}';
+    case 'Vf/Va', t = 'V_f/V_a';
+    case 'Vf/Xdd', t = 'V_f/a_{true}';
+    otherwise, t = strrep(io, '_', '\_');
+end
 end
 
 function wc = charFreq(p, io)

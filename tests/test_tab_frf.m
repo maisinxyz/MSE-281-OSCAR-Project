@@ -13,6 +13,7 @@ function tests = test_tab_frf
 %   - X/U: 'not available: no PWM data', nothing plotted, selection does not error
 %   - magnitude YLabel carries the units of each ioType; data markers appear only for the matching I/O
 %   - update() works with app.res empty and follows the preset; clicking is wired (ButtonDownFcn, HitTest)
+%   - dropdown / legend texts use the pretty names (X/Yₘ); the keys ('X/Ym', ...) are unchanged
 %   - tab_frf.m contains no ode45 and no sqrt( equations
 tests = functiontests(localfunctions);
 end
@@ -51,7 +52,7 @@ tc.verifyTrue(api.state().available);
 keys = {'X/F', 'X/Ym', 'X/Ym_caseC', 'normalized', 'Omega/U', 'Theta/U', 'Ahat/Xdd', 'Vf/Va', 'Vf/Xdd', 'X/U'};
 tc.verifyEqual(ui.io.ItemsData(:)', keys);
 txt = ui.io.Items;
-tc.verifyTrue(contains(txt{1}, 'force') && contains(txt{2}, 'ym') && contains(txt{end}, 'PWM') ...
+tc.verifyTrue(contains(txt{1}, 'force') && contains(txt{2}, 'Yₘ') && contains(txt{end}, 'PWM') ...
     && contains(txt{end}, 'not available'));       % every item names its input
 % follows the preset
 usePreset(app, 'ta_engaged_required');
@@ -245,7 +246,7 @@ d = findobj(hd.ax_mag, 'Marker', 'd');
 tc.verifyTrue(contains(d.DisplayName, source_label('TA_SIM')) && contains(d.DisplayName, 'X/F'));
 api.selectIo('X/Ym');
 d = findobj(hd.ax_mag, 'Marker', 'd');
-tc.verifyTrue(contains(d.DisplayName, source_label('TA_SIM')) && contains(d.DisplayName, 'X/Ym'));
+tc.verifyTrue(contains(d.DisplayName, source_label('TA_SIM')) && contains(d.DisplayName, 'X/Yₘ'));
 end
 
 function testSimulationPointsOnlyWhereSupported(tc)

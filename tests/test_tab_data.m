@@ -92,6 +92,20 @@ map.source = '';
 tc.verifyError(@() api.importCsv(f, map, struct()), 'load_any_csv:noSource');
 end
 
+function testListShowsReadableNamesAndSources(tc)
+% Redesigned list: 4 columns (dataset, source badge, input, kind), friendly names (no raw file stems), one table.
+app = tc.TestData.app; api = app.TabApi.data;
+api.loadBuiltin('lab1_peaks_transcribed'); api.loadBuiltin('partA_trial1');
+tbls = findall(app.Tab.data, 'Type', 'uitable');
+tc.verifyNumElements(tbls, 1);
+D = tbls(1).Data;
+tc.verifyEqual(size(D, 2), 4);
+tc.verifyEqual(size(D, 1), numel(app.data));
+tc.verifyFalse(any(contains(string(D(:, 1)), {'partA_', 'partB_', '_raw'})), 'raw file stems shown in the list');
+tc.verifyTrue(any(strcmp(D(:, 2), 'REAL')) && any(strcmp(D(:, 2), 'TA SIM')));
+for i = 1:numel(app.data), api.select(i); end          % every kind previews, hidden second plot included
+end
+
 function runPartAStep(app)
 % The twin with the Part A preset and the file's own step: F 4 N at 1 s, 12 s (the file lasts 11.04 s).
 app.UI.subsystem.Value = app.Subsystems{1};

@@ -564,7 +564,7 @@ redraw();
             ylabel(ax_mag, sprintf('|%s| (%s)', texIo(io), F.unitsDisp));
         end
         ylabel(ax_phase, '\phi (deg)');
-        legend(ax_mag, 'Location', 'best', 'FontSize', sty.fontS - 1, 'Interpreter', 'none');
+        legend(ax_mag, 'Location', 'northeast', 'FontSize', sty.fontS - 1, 'Interpreter', 'none');
         % data may lie outside the theory range: widen
         allx = F.x(:);
         if ~isempty(S.data), allx = [allx; S.data.x(:)]; end

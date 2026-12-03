@@ -295,7 +295,7 @@ redraw();
     end
 
     function leg(ax)
-        legend(ax, 'Location', 'best', 'Interpreter', 'none', 'FontSize', C.fontS, 'Box', 'off');
+        legend(ax, 'Location', 'northeast', 'Interpreter', 'none', 'FontSize', C.fontS, 'Box', 'off');
     end
 
     function s = onoff(tf)

@@ -516,6 +516,8 @@ update();
 
     function writePng(path)
         guardPath(root, fileparts(char(path)));
+        ws = warning('off', 'all');                      % a hidden window can trigger harmless legend-layout
+        restoreWarn = onCleanup(@() warning(ws));        % warnings during capture; keep the console clean
         try
             exportapp(app.UIFigure, path);               % whole app window as currently shown
         catch

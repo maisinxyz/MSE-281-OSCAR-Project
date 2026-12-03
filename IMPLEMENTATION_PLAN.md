@@ -28,7 +28,8 @@ A step is **done** only when its Verify passes and the AI log line is written (S
 > below, following **0.5 Per-step procedure**, then **rewrite this §0** so it points at the step after that.
 > Read 0.1–0.4 for context first. Do not redo finished steps. Do not start an [EXT] step while any [REQ] step is unfinished.
 
-**Last updated:** Wed Nov 25 2026, late (local session on Vince's Mac, stopped because Vince had to turn the computer off).
+**Last updated:** Thu Dec 3 2026 (cloud session, NO MATLAB available). All [REQ] code is now written; what remains is one
+MATLAB run (`verify_all`) and fixing whatever it reports, then the group's report/demo. Due **Mon Dec 7**.
 **Branch: `main`.** Commit and push every step directly to `main`; no feature branches or PRs unless Vince asks.
 **Start of every session:** `git pull`, read this §0 (0.1–0.4), **0.7** (how to work on the Mac) and **0.8** (subagent playbook).
 **MATLAB runs locally:** `/Applications/MATLAB_R2026b.app/bin/matlab -batch "startup_oscar; run_all_tests"` from the repo root
@@ -54,62 +55,47 @@ tested and looked at headlessly. Vince still opens the app once per milestone to
 | S5.7 + S5.8 sensor/filter study, `demo_cp4` finished | **done**, MATLAB-verified Nov 25 (195/195) (Sonnet subagent, reviewed); figures viewed by Claude; **Vince eye check pending** | `tests/demo_cp4.m` part 2 + summary, `report/figures/cp4_sensor_*.png` (3), `report/tables/cp4_sensor_tradeoff.csv` |
 | **Phase 5 / CP4 models + studies** | **complete** (S5.1–S5.8) | |
 | S6.1–S6.3 GUI core (`OscarTwinApp` + Digital Twin tab + `draw_oscar`) | **done**, MATLAB-verified Nov 25 (`test_app_core` 7/7, headless); committed `cc56997`; **Vince has not opened it yet** | `app/OscarTwinApp.m`, `app/draw_oscar.m`, `tests/test_app_core.m` |
-| S6.4–S6.8 tabs 2–6 | **drafted by 5 parallel subagents, stopped mid-work, UNREVIEWED**, parked in `wip/gui_tabs/` (not on the path) | `wip/gui_tabs/README.md` (state of each draft) |
-| S6.9 → S8 | todo | §0.3 below; plan §11 onward |
+| S6.4–S6.8 tabs 2–6 (`app/tab_time/frf/splane/ident/data.m` + tests) | **written + statically reviewed Dec 3; NOT yet run in MATLAB** (drafts by Sonnet/Haiku Nov 25, reviewed/fixed by Sonnet subagents + lead Dec 3) | `tests/test_tab_*.m` (5 files) |
+| S6.9 smoke test + `verify_all.m` | **written Dec 3 (lead); NOT yet run** | `tests/test_app_smoke.m`, `verify_all.m` (tests + demos + 6 tab screenshots `report/figures/app_*.png`) |
+| S7.1–S7.3 validation table, adjust/evaluate, discrepancies | **written, Octave 16/16 Dec 3; needs MATLAB** (Sonnet subagent, reviewed) | `analysis/validation_table.m`, `adjust_evaluate.m`, `discrepancy_evidence.m`, `tests/test_validation.m`, `tests/demo_validation.m` |
+| S7.4 one-command rebuild | `verify_all` (replaces make_figures/make_tables) | `verify_all.m` |
+| S7.5 Control-Toolbox cross-check | not needed: handout §12 independent checks are the closed-form tests (`test_engaged`, `test_free_msd`) and FRF sim-vs-theory (`test_frf`) | |
+| S8.2b short validation report | **drafted Dec 3**; re-check numbers after `verify_all` | `report/VALIDATION_REPORT.md` |
+| S8.3 demo running order | written | `docs/APP_GUIDE.md` §4 |
+| S8.1, S8.2 hand checks + main report | group (PAPER_WORK_TODO.md); Vince supplies figures incl. `app_*.png` | |
+| [EXT] S2.7, S4.9 | **not built** (Vince Dec 3: "only the required things") | |
 
 Schedule check: Phases 4 and 5 (planned Nov 26–29) were finished on Wed Nov 25, so we are ~4 days ahead; the GUI (planned Nov 30) can start now.
 
-### 0.2 Waiting on Vince
+### 0.2 Waiting on Vince (the ONE thing left on the code side)
 
-1. **Open the app once** (MATLAB desktop): `cd '~/Projects/OSCAR Digital Twin'; startup_oscar; app = OscarTwinApp;`
-   Try: Damping demos → "Underdamped" (cart animates, readouts change, trace on the right); Preset `ta_engaged_required`, Motor/cable
-   = Engaged, Input "Step ym", Run (cart steps toward 5 mm and rings); Subsystem "Full twin", Run (â and vf readouts fill in).
-   Tabs 2–6 show a placeholder line ("This tab is built in plan step S6.x") — expected until the drafts in `wip/gui_tabs/` are reviewed.
-   Report anything that looks wrong (layout, animation speed, a control that errors).
-2. **Eye check the seven cp4 figures** (still pending): `report/figures/cp4_friction_*.png` (4) and `cp4_sensor_*.png` (3); what each
-   should show is listed in the previous §0.2 text kept in git history (`git show 3dc493e:IMPLEMENTATION_PLAN.md`, §0.2) and in short:
-   friction decay straight (Coulomb) vs curved (viscous); phase-plane Coulomb ends stuck at the ±10 mm band; apparent ζ flat for viscous,
-   rising for Coulomb; Lab 1 overlay verdict "not reliably identifiable: too few peaks"; sensor time plots ring only for ζa = 0.02;
-   reading-only cart traces identical; FRF markers on the lines.
-3. `run_all_tests` **202/202** confirmed in MATLAB batch Nov 25 late (25 test files: 195 + `test_app_core` 7; the run took > 8 min because
-   the app test builds a hidden uifigure — normal). The `wip/` drafts are not counted.
+In MATLAB on the Mac (repo folder):
+```matlab
+git pull                % (in Terminal)  then in MATLAB:
+startup_oscar; verify_all
+```
+`verify_all` runs every test (expect 275 tests in 32 files, incl. the 5 tab tests, `test_app_smoke`, `test_validation`), every demo script,
+then saves `report/figures/app_1_digital_twin.png` … `app_6_experimental_data.png`. The tab tests and the validation code were
+written in a cloud session **without MATLAB**, so a few failures on the first run are likely (uicomponent property names,
+table formats). Paste the failure output to Claude; then open the app once: `app = OscarTwinApp;` and click through
+(plan §11.3 S6.10 checklist). Commit the new figures/tables after a clean run.
+Earlier pending eye checks: `cp4_*.png` (7 figures, see git history of this section).
 
-### 0.3 NEXT STEP: review and land GUI tabs 2–6 from `wip/gui_tabs/` (S6.4–S6.8), then S6.9 smoke test [REQ]
+### 0.3 NEXT STEP: fix whatever `verify_all` reports, then S6.10 click-through [REQ]
 
-State: five subagents were drafting the tab plug-ins in parallel and were **stopped mid-work** (see `wip/gui_tabs/README.md` for each
-draft's last state). The core app defines the plug-in contract (header of `app/OscarTwinApp.m`):
-`api = tab_<name>(app, parentTab)` builds into the uitab and returns a struct with `api.update` (no-arg function handle), called by
-`app.refreshTabs()` after every Run / Reset / Hold / addData. A missing or crashing plug-in shows a placeholder (the app still opens).
-Public app state: `app.p, app.in, app.res, app.opts, app.subsystem, app.held, app.data, app.presetName, app.lastError`;
-methods `run, stop, reset, holdCurrent, clearHeld, addData(ds), setStatus(msg), refreshTabs, buildParams`.
-**Dataset contract** (`app.data{i}`, made by the Data tab, read by the Time tab and by the Digital Twin's "Imported array" input):
-`name, label (source_label), t_s, x_m, input (SI), input_signal ('ym'|'F'|'u'|'xdd'|'va'|''), units (original), file, io, config,
-rows, notes, kind ('timeseries'|'peaks'|'frf_summary')`.
+1. Read the failures; fix in the tab/test files (never weaken a numeric check without a reason in DESIGN_LOG).
+   Known risks listed by the reviewers: `exportapp` on a hidden uifigure; `uigridlayout` mixed RowHeight cells; uitable
+   with table-typed Data + ColumnWidth; FRF click via `IntersectionPoint`; `validation_table` CSV with en dashes.
+2. Re-run `verify_all` until clean; view the six `app_*.png` screenshots; check the `val_overlays.png` figure.
+3. Update the numbers in `report/VALIDATION_REPORT.md` if MATLAB's differ from the Octave ones (Lab 1 rows used real loaders
+   via shims; `identify_oscar7` stub gave c0 12.600 vs real 12.619).
+4. Mark rows in 0.1 and AI_LOG "MATLAB run passed <date>"; commit.
 
-Order (each one: move in, test, review, screenshot, commit — **one commit per tab**, never all at once):
-1. **s-Plane** (`tab_splane`, Haiku draft, simplest) → 2. **System Identification** (`tab_ident`, reported 10/10 passing) →
-3. **Frequency Response** (`tab_frf`; S6.5 verify: click at ωn on the normalized prototype gives φ = −90°, ζ = 1/(2M)) →
-4. **Experimental Data** (`tab_data`; must produce the dataset contract; exports must never write into `data/`) →
-5. **Time Response** (`tab_time`; was failing one test; depends on the Data tab's datasets).
-For each: `git mv wip/gui_tabs/tab_X.m app/ && git mv wip/gui_tabs/test_tab_X.m tests/`, run its test, then review per §0.8
-"Reviewing subagent output". If a draft is broken beyond a quick fix, re-dispatch it with the brief template in §0.8 (the drafts
-can be given to the new subagent as a starting point). The two independent ones (s-Plane, Ident, FRF) can be fixed by parallel
-subagents; Data and Time touch the same contract, so do Data before Time.
-6. **S6.9** `tests/smoke_app.m` → actually make it a `tests/test_app_smoke.m` (headless works): build hidden, run every subsystem ×
-   input, select an FRF point, load every dataset, export to a temp folder, close; assert GUI numbers equal the demo scripts' numbers
-   (e.g. TA X/F pointwise 8.944 / 0.2236; Case C poles −1 ± 8.888j; engaged step x(end) 5.000 mm).
-7. **S6.10** manual click-through with Vince (10 min checklist in plan §11.3), ticked in `docs/REQUIREMENTS_TRACE.md`.
-Also still open in the core: AI_LOG rows for `app/OscarTwinApp.m`, `app/draw_oscar.m`, `tests/test_app_core.m` are written (see AI_LOG);
-DESIGN_LOG ruling "numeric fields with Limits instead of slider+field pairs" is recorded.
-**Verify:** `run_all_tests` all green after every tab; `exportapp` screenshot of each tab viewed; Vince opens the app at the end of S6.8.
+### 0.4 After that
 
-### 0.4 After the GUI
-
-Phase 7 validation (plan §12: S7.1 `analysis/validation_table.m` = the handout §9 parameter table with "not reliably identifiable"
-cells; S7.2 adjust on one dataset / evaluate on another; S7.3 ≥ 2 discrepancies explained; S7.4 final figures/tables; S7.5 cross-check),
-then Phase 8 (S8.1 hand-vs-program check, S8.2 group report with Vince's figures, S8.2b short validation report, S8.3 demo script,
-S8.4 submission Mon Dec 7). The Ident tab's §9 table and the Data tab's "§9 CSV" export switch on once S7.1 exists.
-Schedule: GUI was planned Nov 30 – Dec 2; we are ~4 days ahead. S4.9 / S2.7 [EXT] only after all [REQ] work.
+Group: main report (plan §13 S8.2, figures from `report/figures`, interface screenshots `app_*.png`), hand-vs-program check
+(S8.1), demo rehearsal (`docs/APP_GUIDE.md` §4). Submission S8.4 (zip without `mse 281 lab info/` and `old-web-repo/`, final
+`run_all_tests` output). No [EXT] work.
 
 ### 0.5 Per-step procedure (what every step must leave behind)
 

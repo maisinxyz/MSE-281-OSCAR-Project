@@ -61,17 +61,17 @@ See CLAUDE.md for the hard rules and `docs/PHYSICS_NOTES.md` for the equations. 
 - [x] `models/accel_rhs.m`: z̈ + 2ζaωa ż + ωa² z = −ẍ, â = −ωa² z. Demo: changes the reading only, cart motion unchanged (S5.3 `tests/test_sensors.m`; S5.6 `tests/test_full_model.m`, MATLAB Nov 25; figure comes with demo_cp4 part 2)
 - [x] `models/rc_filter_rhs.m`: RC v̇f + vf = va. Time and frequency comparison, attenuation vs phase lag (model = `models/rc_rhs.m`, verified S5.4 `tests/test_sensors.m`; study S5.7 `tests/demo_cp4.m` part 2 → `cp4_sensor_time.png`, `cp4_sensor_frf.png`, `cp4_sensor_tradeoff.csv`, MATLAB Nov 25)
 - [x] `models/full_model_rhs.m`: cart + accelerometer + RC in one ode45 state vector (`models/full_rhs.m`; S5.5 `tests/test_full_model.m`, MATLAB Nov 25)
-- [ ] `analysis/validation.m`: adjust on one data set, evaluate on another, compute residuals/RMSE, fill the §9 parameter table (with "not reliably identifiable" where needed)
-- [ ] App Designer `app/OscarTwin.mlapp`: 2-D animation with engaged/disengaged selector; subsystem picker, parameter editors, friction ON/OFF, input selector, Run; displacement/acceleration readouts; time plots with lab overlays; FRF magnitude/phase with click-to-readout, likely order and validity note; s-plane; import/export with provenance
-- [ ] End-to-end check: GUI results match the standalone scripts
+- [x] (S7.1–S7.3 `validation_table.m`, `adjust_evaluate.m`, `discrepancy_evidence.m`, `demo_validation`; MATLAB run pending) `analysis/validation.m`: adjust on one data set, evaluate on another, compute residuals/RMSE, fill the §9 parameter table (with "not reliably identifiable" where needed)
+- [x] (programmatic uifigure `app/OscarTwinApp.m` + `app/tab_*.m`, decided Nov 23; tabs 2–6 MATLAB run pending) App Designer `app/OscarTwin.mlapp`: 2-D animation with engaged/disengaged selector; subsystem picker, parameter editors, friction ON/OFF, input selector, Run; displacement/acceleration readouts; time plots with lab overlays; FRF magnitude/phase with click-to-readout, likely order and validity note; s-plane; import/export with provenance
+- [x] End-to-end check: GUI results match the standalone scripts (`tests/test_app_smoke.m`, `verify_all`; MATLAB run pending)
 
 ## Report and demo
 
 - [ ] Mathematical report: FBDs (disengaged, engaged), assumptions, state equations, TFs, ID calculations
-- [ ] Validation report: overlays, §9 table, at least 2 discrepancies explained, friction/sensor/filter effects, limitations
-- [ ] Experimental record: Lab 1/Lab 2 data labelled with OSCAR ID, config, units, input/output (`data/README.md`)
-- [ ] AI-use disclosure (syllabus §11)
-- [ ] Demo prep: run each subsystem, explain a selected FRF point, answer questions on the ODEs
+- [x] (draft `report/VALIDATION_REPORT.md`) Validation report: overlays, §9 table, at least 2 discrepancies explained, friction/sensor/filter effects, limitations
+- [x] Experimental record: Lab 1/Lab 2 data labelled with OSCAR ID, config, units, input/output (`data/README.md`)
+- [x] AI-use disclosure (syllabus §11): running log `docs/AI_LOG.md`
+- [ ] (running order in `docs/APP_GUIDE.md` §4; group rehearses) Demo prep: run each subsystem, explain a selected FRF point, answer questions on the ODEs
 
 ## Supporting docs (still-valid ideas carried over from the old plan)
 

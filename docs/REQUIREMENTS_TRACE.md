@@ -55,22 +55,22 @@ Status values: **todo** · **in progress** · **done** (Verify passed + AI log l
 
 | Requirement | Plan step(s) | Status |
 |---|---|---|
-| All §8.4 panels | §11.1 | todo |
-| Animation + engaged/disengaged | S6.2 | todo |
-| Import/export with provenance | S6.8 | todo |
-| Readable displays with units | S6.2 | todo |
-| GUI = standalone numbers | S6.9 | todo |
+| All §8.4 panels | §11.1 | written, reviewed statically (cloud, Dec 3); **needs `verify_all` in MATLAB**: 6 tabs (`app/OscarTwinApp.m`, `app/tab_*.m`) |
+| Animation + engaged/disengaged | S6.2 | done (core MATLAB-verified 2026-11-25, `test_app_core`) |
+| Import/export with provenance | S6.8 | written, reviewed statically (cloud, Dec 3); **needs `verify_all` in MATLAB** (`tab_data`, `test_tab_data`) |
+| Readable displays with units | S6.2 | done (core MATLAB-verified 2026-11-25) |
+| GUI = standalone numbers | S6.9 | written, reviewed statically (cloud, Dec 3); **needs `verify_all` in MATLAB** (`tests/test_app_smoke.m`) |
 
 **Validation, report, demo (10)**
 
 | Requirement | Plan step(s) | Status |
 |---|---|---|
-| §9 table | S7.1 | todo |
-| Adjust/evaluate | S7.2 | todo |
-| ≥ 2 discrepancies | S7.3 | todo |
-| AI disclosure | S0.4, S8.2 | todo |
-| Short validation report (separate) | S8.2b | todo |
-| Demo rehearsal | S8.3 | todo |
+| §9 table | S7.1 | written, Octave 16/16 (`analysis/validation_table.m`, `test_validation`); needs MATLAB |
+| Adjust/evaluate | S7.2 | written, Octave-checked (`analysis/adjust_evaluate.m`); needs MATLAB |
+| ≥ 2 discrepancies | S7.3 | written, 4 items (`analysis/discrepancy_evidence.m`); needs MATLAB |
+| AI disclosure | S0.4, S8.2 | running log `docs/AI_LOG.md` (complete to Dec 3) |
+| Short validation report (separate) | S8.2b | drafted `report/VALIDATION_REPORT.md` (numbers from code; re-check after `verify_all`) |
+| Demo rehearsal | S8.3 | running order in `docs/APP_GUIDE.md` §4; rehearsal by the group |
 
 ## S6.10 manual click-through (tick before every code freeze)
 

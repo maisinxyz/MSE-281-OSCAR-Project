@@ -1,4 +1,4 @@
-# Requirements trace (copy of IMPLEMENTATION_PLAN.md §14, with status)
+# Requirements trace (copy of docs/IMPLEMENTATION_PLAN.md §14, with status)
 
 Status values: **todo** · **in progress** · **done** (Verify passed + AI log line written) · **cut**. Update as steps finish.
 

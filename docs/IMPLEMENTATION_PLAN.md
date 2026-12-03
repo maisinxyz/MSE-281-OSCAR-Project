@@ -1,5 +1,7 @@
 # IMPLEMENTATION PLAN — MSE 281 OSCAR 7 Digital Twin (MATLAB)
 
+> **Historical (Dec 3):** the build is complete (`verify_all` 280/280). Remaining work is in `TO-DO.md`. This plan is kept because code comments cite its step numbers (S1.1 … S8.3). It mentions files since removed or moved: `TODO.md` and `TEAM_TODO.md` (replaced by `TO-DO.md`) and `PAPER_WORK_TODO.md` (now `docs/PAPER_WORK.md`).
+
 **Version 2, rewritten 2026-11-23.** Due **Mon Dec 7 2026** (confirmed). Replaces the Nov 20 draft.
 **Who does what:** Vince builds the program (with Claude). The group does the paper work in `PAPER_WORK_TODO.md` / `TEAM_TODO.md`.
 **Sources:** project handout (wins any disagreement), Lab 2 manual, syllabus, Lab 1/2/3 reports, Lab 2 measurement sheet (.docx),

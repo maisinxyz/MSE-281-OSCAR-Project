@@ -9,7 +9,7 @@ solution → response → identification → validation, using the group's own L
 
 This replaces an earlier website attempt (`old-web-repo/`, reference only). **No Simulink, no website, no 3D/Blender.**
 
-**Starting a session / "do the next step": `git pull`, then read `IMPLEMENTATION_PLAN.md` §0 (Session handoff) first; §0.7 explains how to work on Vince's Mac (local MATLAB via `matlab -batch`, subagent workflow, git order, lessons learned). It says what is done, what Vince must still run in MATLAB, and the exact next step.** **The step-by-step plan is `IMPLEMENTATION_PLAN.md`. Group mates' derivation tasks are in `PAPER_WORK_TODO.md`** (Vince writes the code). Confirmed facts: **OSCAR 7**. The **TA simulator data is the
+**Starting a session / "do the next step": `git pull`, then read `TO-DO.md` (what is left), then `docs/IMPLEMENTATION_PLAN.md` §0 (Session handoff) first; §0.7 explains how to work on Vince's Mac (local MATLAB via `matlab -batch`, subagent workflow, git order, lessons learned). It says what is done, what Vince must still run in MATLAB, and the exact next step.** **The remaining work is in `TO-DO.md` (the only to-do list). The step-by-step build plan is `docs/IMPLEMENTATION_PLAN.md`; derivation steps for the mathematical report are in `docs/PAPER_WORK.md`** (Vince writes the code). Confirmed facts: **OSCAR 7**. The **TA simulator data is the
 intended Lab 2 dataset** (X/U is replaced by simulated X/Yₘ). No Lab 1 time series exists. Per-disk mass is irrelevant.
 
 Authoritative sources, in priority order:
@@ -62,10 +62,12 @@ Authoritative sources, in priority order:
 ```
 OSCAR Digital Twin/
 ├── CLAUDE.md            this file
-├── TODO.md              ordered task list by checkpoint
+├── TO-DO.md             everything still to do before submission (the only to-do list)
 ├── docs/
 │   ├── handout/         project handout, Lab 2 manual, syllabus (PDFs)
 │   ├── reference/       TA_lab2_simulator.html (provenance of the Lab 2 data; not project code)
+│   ├── IMPLEMENTATION_PLAN.md  build plan + session handoff (history; code comments cite its S-steps)
+│   ├── PAPER_WORK.md    derivation steps, symbol sheet, check values, demo Q&A for the report
 │   ├── legacy/          INPUTS.md, DATA_MANIFEST.md from the web attempt (notes; web parts outdated)
 │   └── PHYSICS_NOTES.md equations, parameter values and their status
 ├── data/                raw data, unchanged (see data/README.md)

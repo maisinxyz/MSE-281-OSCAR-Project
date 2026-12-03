@@ -1,7 +1,7 @@
 # TO-DO — what's left before Mon Dec 7 (as of Dec 3)
 
 The MATLAB program is done: `verify_all` passed 280/280 on Dec 3. Everything below is what still stands between us and full marks.
-Detailed steps live in `PAPER_WORK_TODO.md` (derivations) and `TEAM_TODO.md` (everything else).
+This is the only to-do list. Step-by-step derivation instructions, the symbol sheet, the check-values table and the demo Q&A are in `docs/PAPER_WORK.md`.
 
 ## 1. Must do
 
@@ -11,7 +11,7 @@ Detailed steps live in `PAPER_WORK_TODO.md` (derivations) and `TEAM_TODO.md` (ev
   - transfer functions with their poles/zeros: X/F, X/Yₘ, Case C, normalized, motor, accelerometer, RC
   - hand identification calculations: log decrement, step metrics, pointwise ζ/ωₙ at a few frequencies
 
-  Checklist: `PAPER_WORK_TODO.md` parts 0–4. Claude can draft the text and equations from the code; the group draws the FBDs and checks every line.
+  Checklist: `docs/PAPER_WORK.md` parts 0–4. Claude can draft the text and equations from the code; the group draws the FBDs and checks every line.
 - [ ] **Email the TA (today).** Ask:
   - Confirm that using the TA Lab 2 simulator data is OK. The real rig had too much friction, so there's no PWM data and X/U is "not available".
   - Confirm that a Lab 1 overlay built from peaks only is OK, since no time series was saved.
@@ -20,7 +20,7 @@ Detailed steps live in `PAPER_WORK_TODO.md` (derivations) and `TEAM_TODO.md` (ev
 
   Save the reply in the project folder.
 - [ ] **Re-run and commit the outputs (Vince).** Run `git pull`, then `startup_oscar; verify_all` in MATLAB. Then `git add report/`, commit and push. The app screenshots, `val_overlays.png`, `validation_table.csv`, `adjust_evaluate.csv` and `discrepancies.csv` exist only on Vince's Mac so far.
-- [ ] **Hand-check values.** Fill the "hand value" column of the check-values table at the bottom of `PAPER_WORK_TODO.md` and compare it with the program's numbers.
+- [ ] **Hand-check values.** Fill the "hand value" column of the check-values table at the bottom of `docs/PAPER_WORK.md` and compare it with the program's numbers.
 - [ ] **Read `report/VALIDATION_REPORT.md` (deliverable 4).** Add GUI screenshots and fix anything that reads wrong.
 - [ ] **AI-use statement (syllabus §11).** Write a short paragraph for the report, based on `docs/AI_LOG.md`.
 
@@ -31,7 +31,7 @@ Detailed steps live in `PAPER_WORK_TODO.md` (derivations) and `TEAM_TODO.md` (ev
   - run each subsystem
   - show the full twin
   - click one FRF point and explain the readout, including the 1 − a > 0 check and the validity line
-- [ ] Know the Q&A answers in `PAPER_WORK_TODO.md` V.5:
+- [ ] Know the Q&A answers in `docs/PAPER_WORK.md` V.5:
   - why X/U ≠ X/F ≠ X/Yₘ
   - why the order can't come from phase alone
   - why log decrement fails with dry friction

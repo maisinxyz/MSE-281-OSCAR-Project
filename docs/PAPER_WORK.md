@@ -1,4 +1,4 @@
-# PAPER WORK TODO — OSCAR 7 Digital Twin (MSE 281)
+# PAPER WORK — derivation guide for the mathematical report (OSCAR 7 Digital Twin, MSE 281)
 
 **For:** the group's paper derivations and report. Vince is writing the MATLAB program.
 **Project due:** **Mon Dec 7 2026** (last day of classes).
@@ -28,7 +28,7 @@ Sources you'll need (all in `docs/handout/`):
 
 ## Overall checklist
 
-The complete non-coding checklist (TA questions, data collection, lab visit, derivations, report, demo), with deadlines, is in **`TEAM_TODO.md`**.
+What is still left to do overall is in **`TO-DO.md`** (repo root, the only to-do list). This file is the step-by-step guide for the derivations.
 Have someone other than the author check each checkpoint's derivations. That's also how everyone gets ready for the demo questions.
 
 ## Deadlines

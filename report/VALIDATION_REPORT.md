@@ -48,6 +48,25 @@ Lab 2 data come from a different, simulated cart (`cp2_delta_k_c.csv`).
 - **`cp3_lab2_XYm.png`, `cp3_lab2_XF.png`:** FRF data against the required model and the Case C [extension] theory.
 - **`cp2_lab2_partA.png`, `cp1_lab1_overlay.png`:** time-domain overlays.
 
+### The digital twin app
+
+**Simulate tab:** the TA engaged cart (full twin: cart + accelerometer + RC filter) after a 10 mm yₘ step. It shows the 2-D animation,
+the engaged/disengaged switch, the readouts with units (x, ẋ, ẍ, â, v_f) and the ode45 position trace.
+
+![Simulate tab](figures/app_1_digital_twin.png)
+
+**Frequency Response tab:** X/Yₘ theory (required model, cm = 0) with the TA Case C sweep points. The selected point at
+ωₙ = 8.944 rad/s gives φ = −90°, 1 − a = 1 > 0, so ωₙ = 8.944 rad/s and ζ = 1/(2M) = 0.0447, as expected for the
+prototype. Note how the data phase levels off near −130° instead of going to −180°: that is the cable damping (cm) the
+required model leaves out (discrepancy 2).
+
+![Frequency Response tab](figures/app_3_frequency_response.png)
+
+**Identification tab:** Lab 1 ζ and ωₙ per run, raw and offset-corrected, with the clipped runs highlighted. The §9 table
+is at the bottom.
+
+![Identification tab](figures/app_5_system_identification.png)
+
 ## 4. Effects of friction, sensor and filter
 
 - **Friction** (`cp4_friction_decay.png`, `cp4_friction_phase_plane.png`, `cp4_friction_zeta_vs_amplitude.png`,

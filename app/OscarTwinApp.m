@@ -721,6 +721,11 @@ classdef OscarTwinApp < handle
             app.roRef = ref;
             app.layoutReadouts(r.subsystem);
             app.UI.scrub.Limits = [r.t(1), max(r.t(end), r.t(1) + 1e-6)];
+            lim = app.UI.scrub.Limits;                       % about 6 round tick labels, so they never run together
+            tk = unique(round(linspace(lim(1), lim(2), 6), 2));
+            tk = tk(tk >= lim(1) & tk <= lim(2));
+            app.UI.scrub.MajorTicks = tk;
+            app.UI.scrub.MinorTicks = [];
             app.UI.scrub.Value = r.t(1);
         end
 

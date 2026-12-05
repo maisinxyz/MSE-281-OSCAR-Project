@@ -55,29 +55,35 @@ Each person takes a section. Every equation is already in the code. Claude can d
 
 ## 3. Quick admin
 
-- [ ] **Email the TA today.** Ask them to confirm:
-  - that using the TA simulator data for Lab 2 is OK. The real rig had too much friction, so we have no PWM data.
-  - that Lab 1 peak readings are OK in place of a full recording.
-  - what to submit, and when our demo slot is.
-- [ ] **Vince:** run `verify_all` once more, then commit the `report/` folder so the figures and screenshots are in the repo.
+- [x] Emailed the TA (Dec 5).
+- [x] `verify_all` passed; `report/` figures and screenshots committed (Dec 5).
 
-## 4. Demo practice (Dec 5–6)
+## 4. Video presentation (NEW — replaces the live demo; announcement Dec 5)
 
-- [ ] Everyone can explain every equation and what its states are, without notes. **The handout requires this.**
-- [ ] Practise the app run-through in `docs/APP_GUIDE.md` §4:
-  - run each part
-  - show the full twin
-  - click one point on the frequency plot and explain the numbers
-- [ ] Know the usual questions. The answers are in `docs/PAPER_WORK.md` V.5:
-  - why the different frequency-response types can't be compared
-  - why phase alone can't tell you the order
-  - why friction breaks the log decrement
+Rules: **5 minutes max**, **every group member speaks**, covers overview → method/modelling → results/demo, clear audio and visuals.
+Submitted in its own Canvas box.
 
-## 5. Submit (Mon Dec 7)
+- [ ] Agree who says what (plan below) and write each person's lines.
+- [ ] Record (Zoom / Teams with screen share works; MATLAB app on screen for the demo part). Aim for 4:30.
+- [ ] Watch it back: under 5:00, everyone audible, app text readable. Export as MP4.
 
-- [ ] Mathematical report
-- [ ] Validation report
-- [ ] Code zip: the `models/`, `analysis/`, `app/`, `tests/`, `data/` and `report/` folders, plus the three `.m` files at the top
-- [ ] **Don't include** `mse 281 lab info/` (it has student numbers) or `old-web-repo/`
+| Time | Who | What |
+|---|---|---|
+| 0:00–0:30 | Person 1 | Intro: OSCAR 7 digital twin in MATLAB; goal = model → solve with ode45 → identify ζ, ωₙ from Lab 1/2 → validate |
+| 0:30–1:30 | Person 2 | Modelling: free cart m ẍ + c₀ẋ + k₀x = 0 (states x, ẋ); engaged cart adds k_c(yₘ − x); motor τω̇ + ω = Ku; accelerometer â = −ωₐ²z; RC filter. Each is its own function, integrated with ode45 |
+| 1:30–3:15 | Person 3 | Live app demo: underdamped/critical/overdamped buttons → engaged step → friction on → full twin readouts (â, v_f) → Frequency Response: click at ωₙ, read ζ and ωₙ, 1 − a check |
+| 3:15–4:15 | Person 4 | Results: Lab 1 ωₙ ≈ 26.6 rad/s, ζ 0.08 raw vs 0.17 corrected; TA step PO 48.6 % → ζ 0.224; X/F pointwise gives 8.944 / 0.2236 at every frequency; X/Yₘ not valid (cable damping zero); X/U not available (no PWM data) |
+| 4:15–4:45 | Person 1 | Validation and limits: dry friction makes ζ amplitude-dependent, cm missing from the required model, TA data validate methods not OSCAR 7; wrap up |
+
+(3 people: Person 1 also does the results. 5 people: split the demo in two.)
+
+## 5. Submit on Canvas by 11:59 PM Mon Dec 7 (two separate boxes)
+
+- [ ] **Box 1, project files:** one zip with
+  - mathematical report (PDF)
+  - validation report (PDF)
+  - code: `models/`, `analysis/`, `app/`, `tests/`, `data/`, `report/`, `docs/`, plus `startup_oscar.m`, `verify_all.m`, `run_all_tests.m`
+  - **don't include** `mse 281 lab info/` (student numbers) or `old-web-repo/`
+- [ ] **Box 2, video:** the MP4 (or a link, if Canvas asks for one)
 
 **Optional, only if there's spare time:** record one real OSCAR 7 release in the lab and save it as a CSV file. That would replace the peaks-only Lab 1 data, our weakest spot.

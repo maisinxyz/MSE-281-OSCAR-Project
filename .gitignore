@@ -17,3 +17,7 @@ slprj/
 
 # R session history (empty, not part of the project)
 .Rhistory
+
+# Rendered videos (large; contain group members' faces) - kept out of git
+video/*.mp4
+video/*.mov

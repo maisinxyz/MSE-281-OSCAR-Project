@@ -83,7 +83,7 @@ Submitted in its own Canvas box.
   - mathematical report (PDF)
   - validation report (PDF)
   - code: `models/`, `analysis/`, `app/`, `tests/`, `data/`, `report/`, `docs/`, plus `startup_oscar.m`, `verify_all.m`, `run_all_tests.m`
-  - **don't include** `mse 281 lab info/` (student numbers), `old-web-repo/` or `video/` (recording helpers, has Python)
+  - **don't include** `mse 281 lab info/` (student numbers) or `video/` (rendered video files)
 - [ ] **Box 2, video:** the MP4 (or a link, if Canvas asks for one)
 
 **Optional, only if there's spare time:** record one real OSCAR 7 release in the lab and save it as a CSV file. That would replace the peaks-only Lab 1 data, our weakest spot.

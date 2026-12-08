@@ -7,13 +7,13 @@ A MATLAB digital twin of the group's assigned **OSCAR V2** cart-and-rail mass–
 solution → response → identification → validation, using the group's own Lab 1 and Lab 2 data. Due **Mon Dec 7 2026**
 (last day of classes). The project is worth 10 % of the course.
 
-This replaces an earlier website attempt (`old-web-repo/`, reference only). **No Simulink, no website, no 3D/Blender.**
+This replaced an earlier website attempt (removed). **No Simulink, no website, no 3D/Blender.**
 
 **Starting a session / "do the next step": `git pull`, then read `TO-DO.md` (what is left), then `docs/IMPLEMENTATION_PLAN.md` §0 (Session handoff) first; §0.7 explains how to work on Vince's Mac (local MATLAB via `matlab -batch`, subagent workflow, git order, lessons learned). It says what is done, what Vince must still run in MATLAB, and the exact next step.** **The remaining work is in `TO-DO.md` (the only to-do list). The step-by-step build plan is `docs/IMPLEMENTATION_PLAN.md`; derivation steps for the mathematical report are in `docs/PAPER_WORK.md`** (Vince writes the code). Confirmed facts: **OSCAR 7**. The **TA simulator data is the
 intended Lab 2 dataset** (X/U is replaced by simulated X/Yₘ). No Lab 1 time series exists. Per-disk mass is irrelevant.
 
 Authoritative sources, in priority order:
-1. `docs/handout/MSE281_OSCAR_Digital_Twin_Project.pdf`: the project handout. **It wins any disagreement.**
+1. `docs/handout/MSE281_OSCAR_Digital_Twin_Project.pdf`: the project handout. **It wins any disagreement.** The final version is `docs/handout/MSE281_OSCAR_Digital_Twin_Project_Final.pdf`.
 2. `docs/handout/MSE281_Lab2_Manual.pdf`: Cases A/B/C, step identification, and the sine–cosine FRF.
 3. `docs/handout/MSE281_Syllabus.pdf`: deadlines and the AI-use rules (§11).
 4. `docs/PHYSICS_NOTES.md`: the extracted equations and parameter values with their status.
@@ -68,7 +68,7 @@ OSCAR Digital Twin/
 │   ├── reference/       TA_lab2_simulator.html (provenance of the Lab 2 data; not project code)
 │   ├── IMPLEMENTATION_PLAN.md  build plan + session handoff (history; code comments cite its S-steps)
 │   ├── PAPER_WORK.md    derivation steps, symbol sheet, check values, demo Q&A for the report
-│   ├── legacy/          INPUTS.md, DATA_MANIFEST.md from the web attempt (notes; web parts outdated)
+│   ├── legacy/          INPUTS.md, DATA_MANIFEST.md: data provenance notes (cited by data/README.md)
 │   └── PHYSICS_NOTES.md equations, parameter values and their status
 ├── data/                raw data, unchanged (see data/README.md)
 │   ├── lab1/            real OSCAR V2, peak readings only
@@ -79,7 +79,6 @@ OSCAR Digital Twin/
 ├── tests/               standalone run/verification script per subsystem
 ├── app/                 GUI (programmatic uifigure classdef OscarTwinApp.m; calls models/ and analysis/ only)
 ├── report/              figures and write-up material
-└── old-web-repo/        clone of the web attempt (reference only, do not build on it)
 ```
 
 ## Conventions

@@ -21,3 +21,6 @@ slprj/
 # Rendered videos (large; contain group members' faces) - kept out of git
 video/*.mp4
 video/*.mov
+
+# Submission PDFs (contain group names) - kept out of git
+report/*.pdf
